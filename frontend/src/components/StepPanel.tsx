@@ -1,7 +1,8 @@
 /*
  * Chi tiết một bước của hành trình, một panel hai cột:
  *  - "Kết quả": mỗi thứ một dòng riêng: trạng thái, thời gian so với SLA của riêng bước này, lúc chạy,
- *    mã giao dịch, mã lỗi, nội dung lỗi, lỗi của ai. Bước chạy nhiều lần (mỗi TID một lần) thì thành bảng các lần chạy.
+ *    mã giao dịch, mã lỗi, nội dung lỗi, lỗi của ai. Bước chạy nhiều lần (mỗi TID một lần) thì thành bảng các lần chạy,
+ *    nội dung lỗi từng lần nằm trong "Chi tiết kỹ thuật".
  *  - "Phụ trách": service, team, PIC, kênh trực.
  *  - "Chi tiết kỹ thuật" (đóng sẵn, cho kỹ sư): dữ liệu event, next_step, lời gọi phụ từ trace.
  */
@@ -108,7 +109,6 @@ export function StepPanel({ jd, stepCode, onOpenJourney }: { jd: JourneyDetail; 
                 </dd>
               </div>
             ) : null}
-            {many ? <RunErrors events={st.events} /> : null}
             {warn.map((w, i) => (
               <div key={i}>
                 <dt>Lưu ý</dt>
@@ -172,7 +172,7 @@ export function StepPanel({ jd, stepCode, onOpenJourney }: { jd: JourneyDetail; 
         </div>
       </section>
 
-      {st.events.length ? <TechDetails events={st.events} /> : null}
+      {st.events.length ? <TechDetails key={`${jd.journey.journeyId}:${stepCode}`} events={st.events} /> : null}
     </div>
   );
 }
@@ -236,7 +236,7 @@ function ErrOwner({ e }: { e: StepEvent }) {
   );
 }
 
-/** Bước chạy nhiều lần (mỗi TID một lần): bảng gọn, mỗi lần một dòng. Nội dung lỗi nằm ở các dòng bên dưới bảng */
+/** Bước chạy nhiều lần (mỗi TID một lần): bảng gọn, mỗi lần một dòng. Nội dung lỗi xem ở Chi tiết kỹ thuật, chọn lần chạy */
 function RunsTable({ events }: { events: StepEvent[] }) {
   return (
     <div className="sd-runs">
@@ -274,76 +274,6 @@ function RunsTable({ events }: { events: StepEvent[] }) {
   );
 }
 
-/**
- * Lỗi của bước chạy nhiều lần. Gộp các lần cùng lỗi (cùng mã, nội dung, bên gây lỗi, cùng là lỗi chính hay lỗi phụ)
- * thành một khối: mã lỗi, nội dung, lỗi của ai, gặp ở lần nào. N lần cùng một lỗi chỉ hiện một khối, không lặp N dòng.
- * Số lần trong khối nối về cột "Lần" của bảng phía trên.
- */
-function RunErrors({ events }: { events: StepEvent[] }) {
-  const groups: { e: StepEvent; runs: number[] }[] = [];
-  const byKey = new Map<string, { e: StepEvent; runs: number[] }>();
-  events.forEach((e, i) => {
-    if (!e.error) return;
-    const key = [e.status === "SUCCESS", e.error.code, e.error.component ?? "", e.error.message].join("|");
-    const g = byKey.get(key);
-    if (g) g.runs.push(i + 1);
-    else {
-      const ng = { e, runs: [i + 1] };
-      byKey.set(key, ng);
-      groups.push(ng);
-    }
-  });
-  if (!groups.length) return null;
-  const nBad = groups.reduce((s, g) => s + g.runs.length, 0);
-  return (
-    <div className="sd-wide">
-      <dt>
-        {groups.length > 1
-          ? `${groups.length} loại lỗi, gặp ở ${nBad}/${events.length} lần`
-          : `Lỗi, gặp ở ${nBad}/${events.length} lần`}
-      </dt>
-      <dd>
-        <div className="sd-errs">
-          {groups.map((g) => (
-            <ErrGroup key={g.runs[0]} e={g.e} runs={g.runs} />
-          ))}
-        </div>
-      </dd>
-    </div>
-  );
-}
-
-function ErrGroup({ e, runs }: { e: StepEvent; runs: number[] }) {
-  const { comp, teamOfComp } = useCatalog();
-  const err = e.error!;
-  const soft = e.status === "SUCCESS";
-  const c = err.component;
-  const t = c ? teamOfComp(c) : undefined;
-  return (
-    <div className={`sd-err${soft ? " soft" : ""}`}>
-      <div className="sd-err-head">
-        <code className={`code-tag err-code${soft ? " soft" : ""}`}>{err.code}</code>
-        {soft ? <span className="sd-err-kind">Lỗi phụ, lần đó vẫn xong</span> : null}
-        <span className="sd-err-runs">
-          {runs.length > 1 ? <b className="num">{runs.length} lần</b> : null}
-          {runs.map((n) => (
-            <span key={n} className="sd-ref">
-              Lần {n}
-            </span>
-          ))}
-        </span>
-      </div>
-      <p className="sd-err-msg">{err.message}</p>
-      {c ? (
-        <div className="sd-err-owner">
-          <span>Lỗi của</span>
-          {t ? <a href={`#/catalog?tab=teams&team=${t.teamCode}`}>Team {t.name}</a> : <b>{comp(c)?.external ?? comp(c)?.name ?? c}</b>}
-        </div>
-      ) : null}
-    </div>
-  );
-}
-
 const initials = (name: string) => {
   const w = name.trim().split(/\s+/);
   return ((w.length > 1 ? w[w.length - 2][0] : "") + (w[w.length - 1]?.[0] ?? "")).toUpperCase();
@@ -363,10 +293,10 @@ export function Person({ name }: { name: string }) {
 
 /**
  * Phần cho kỹ sư, đóng sẵn: hai tab riêng "Dữ liệu event" (bước này gửi gì lên) và "Lời gọi phụ" (trace của bước).
- * Bước chạy nhiều lần thì chọn lần chạy trước.
+ * Bước chạy nhiều lần thì chọn lần chạy trước; mặc định là lần lỗi đầu tiên để thấy ngay nội dung lỗi.
  */
 function TechDetails({ events }: { events: StepEvent[] }) {
-  const [run, setRun] = useState(0);
+  const [run, setRun] = useState(() => Math.max(events.findIndex((x) => x.error), 0));
   const [tab, setTab] = useState<"event" | "trace">("event");
   const e = events[Math.min(run, events.length - 1)];
   return (
@@ -424,6 +354,10 @@ function TechDetails({ events }: { events: StepEvent[] }) {
                   <tr>
                     <th>error.code</th>
                     <td>{e.error.code}</td>
+                  </tr>
+                  <tr>
+                    <th>error.message</th>
+                    <td>{e.error.message}</td>
                   </tr>
                   {e.error.component ? (
                     <tr>
