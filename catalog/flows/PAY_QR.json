@@ -1,0 +1,236 @@
+{
+  "flowCode": "PAY_QR",
+  "version": 1,
+  "level": "detailed",
+  "name": "Thanh toán QR tại quầy",
+  "summary": "User quét QR của cửa hàng hoặc đưa mã cho thu ngân quét.",
+  "owner": "payment-platform",
+  "dimensions": {
+    "qr": [
+      "MERCHANT_QR",
+      "AIO_QR",
+      "PAY_CODE"
+    ],
+    "sof": [
+      "WALLET",
+      "TTT",
+      "LINKED_BANK"
+    ],
+    "promo": [
+      "NONE",
+      "USER_PICK"
+    ]
+  },
+  "moneyLabels": {
+    "MOVED": "Tiền đã trừ",
+    "NOT_MOVED": "Tiền chưa bị trừ",
+    "MAYBE": "Tiền có thể đã trừ"
+  },
+  "links": [
+    {
+      "flowCode": "PROMO_CASHBACK",
+      "from": "tid",
+      "to": "parent",
+      "label": "Cashback sau thanh toán"
+    }
+  ],
+  "stations": [
+    {
+      "code": "APP_SCAN",
+      "order": 10,
+      "title": "App",
+      "sub": "Quét QR",
+      "service": "app",
+      "team": "app-platform",
+      "purpose": "User quét QR, chọn nguồn tiền và voucher.",
+      "outputKeys": [
+        "cmdId"
+      ]
+    },
+    {
+      "code": "PAYX_CHECKOUT",
+      "order": 30,
+      "title": "Payment Core",
+      "sub": "Checkout P_PLATFORM",
+      "service": "payment-core",
+      "team": "payment-platform",
+      "slaMs": 2000,
+      "purpose": "Tạo đơn cho merchant, tính phí, áp voucher, lấy TID.",
+      "inputKeys": [
+        "cmdId"
+      ],
+      "outputKeys": [
+        "purchaseId",
+        "tid"
+      ],
+      "dependencies": [
+        {
+          "target": "fee",
+          "purpose": "Phí dịch vụ",
+          "mode": "BLOCK"
+        },
+        {
+          "target": "sof",
+          "op": "recommend",
+          "purpose": "Gợi ý nguồn tiền",
+          "mode": "FALLBACK",
+          "effect": "Dùng Ví MoMo"
+        },
+        {
+          "target": "gift",
+          "purpose": "Áp voucher cửa hàng",
+          "mode": "SOFT",
+          "effect": "Tính theo giá gốc",
+          "when": {
+            "promo": [
+              "USER_PICK"
+            ]
+          }
+        },
+        {
+          "target": "risk",
+          "purpose": "Chống gian lận",
+          "mode": "SOFT",
+          "effect": "Bắt OTP"
+        }
+      ]
+    },
+    {
+      "code": "PAYX_CONFIRM",
+      "order": 40,
+      "title": "Payment Core",
+      "sub": "Confirm",
+      "service": "payment-core",
+      "team": "payment-platform",
+      "slaMs": 1000,
+      "purpose": "User nhập PIN, xác nhận lệnh.",
+      "inputKeys": [
+        "purchaseId"
+      ],
+      "dependencies": [
+        {
+          "target": "auth",
+          "purpose": "Kiểm PIN",
+          "mode": "BLOCK"
+        }
+      ]
+    },
+    {
+      "code": "SOF_DEBIT",
+      "order": 50,
+      "title": "SOF",
+      "sub": "Trừ nguồn tiền",
+      "service": "sof",
+      "team": "sof",
+      "slaMs": 1500,
+      "purpose": "Trừ tiền từ nguồn user đã chọn.",
+      "inputKeys": [
+        "tid"
+      ],
+      "outputKeys": [
+        "sourceToken"
+      ],
+      "knownErrors": [
+        "-86002",
+        "INSUFFICIENT_BALANCE"
+      ],
+      "dependencies": [
+        {
+          "target": "wallet-balance",
+          "purpose": "Kiểm và trừ số dư ví",
+          "mode": "BLOCK",
+          "when": {
+            "sof": [
+              "WALLET"
+            ]
+          }
+        },
+        {
+          "target": "ttt",
+          "purpose": "Trừ Túi Thần Tài",
+          "mode": "BLOCK",
+          "when": {
+            "sof": [
+              "TTT"
+            ]
+          }
+        },
+        {
+          "target": "bank-adapter",
+          "purpose": "Trừ tiền ngân hàng liên kết",
+          "mode": "BLOCK",
+          "when": {
+            "sof": [
+              "LINKED_BANK"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "code": "CORE_POST",
+      "order": 60,
+      "title": "Core",
+      "sub": "Ghi sổ",
+      "service": "core",
+      "team": "core",
+      "slaMs": 500,
+      "moneyMoved": true,
+      "purpose": "Ghi sổ giao dịch, tiền chuyển sang merchant.",
+      "inputKeys": [
+        "tid"
+      ]
+    },
+    {
+      "code": "MERCHANT_NOTIFY",
+      "order": 70,
+      "title": "Merchant",
+      "sub": "Báo cửa hàng",
+      "service": "merchant-notify",
+      "team": "merchant",
+      "slaMs": 3000,
+      "purpose": "Báo kết quả cho máy thu ngân, loa báo của cửa hàng.",
+      "inputKeys": [
+        "tid"
+      ],
+      "dependencies": [
+        {
+          "target": "merchant-pos",
+          "purpose": "Đẩy kết quả về quầy",
+          "mode": "ASYNC"
+        }
+      ]
+    },
+    {
+      "code": "AFTER_PAY",
+      "order": 90,
+      "title": "Sau giao dịch",
+      "sub": "Noti, LSGD, Kindle",
+      "service": "after-payment",
+      "team": "after-payment",
+      "async": true,
+      "slaMs": 5000,
+      "purpose": "Thông báo, lịch sử, đẩy event cho khuyến mãi.",
+      "inputKeys": [
+        "tid"
+      ],
+      "dependencies": [
+        {
+          "target": "notification",
+          "purpose": "Báo kết quả",
+          "mode": "ASYNC"
+        },
+        {
+          "target": "history",
+          "purpose": "Ghi lịch sử giao dịch",
+          "mode": "ASYNC"
+        },
+        {
+          "target": "kindle",
+          "purpose": "Xét khuyến mãi",
+          "mode": "ASYNC"
+        }
+      ]
+    }
+  ]
+}

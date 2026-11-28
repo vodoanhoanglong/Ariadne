@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Ariadne · Trace hành trình giao dịch</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&family=JetBrains+Mono:wght@400;500&display=swap&subset=vietnamese">
+<link rel="stylesheet" href="/style.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23a50064'/%3E%3Cpath d='M6 22 C 12 8, 20 26, 26 10' stroke='white' stroke-width='3' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="#tra-cuu"><b>Ariadne</b><span>Follow the thread. Find the break. Ping the owner.</span></a>
+    <nav class="views" aria-label="Màn hình">
+      <a href="#tra-cuu" data-view="tra-cuu">Tra cứu</a>
+      <a href="#tong-quan" data-view="tong-quan">Tổng quan</a>
+      <a href="#danh-muc" data-view="danh-muc">Danh mục luồng</a>
+      <a href="#ban-do" data-view="ban-do">Bản đồ bối cảnh</a>
+    </nav>
+    <div class="right"><span id="liveTag"></span><span class="ver" id="verTag"></span><button class="tbtn" id="themeBtn" type="button" title="Đổi giao diện sáng tối">◐</button></div>
+  </div>
+</header>
+
+<main class="wrap">
+  <!-- TRA CỨU -->
+  <div class="view" id="tra-cuu">
+    <section>
+      <h2>Giao dịch này đi qua đâu, gãy ở đâu, ai xử lý?</h2>
+      <p class="sub">Nhập SĐT của khách, TID, purchaseId, requestId hay bất kỳ mã nào mà một trạm sinh ra. Ariadne ghép sự kiện của các team thành một hành trình theo trạm.</p>
+      <form class="searchbar" id="searchForm" autocomplete="off">
+        <input id="q" name="q" placeholder="0909000102 · 91530277416 · PO-523E46 · CI-260011457781" aria-label="Mã tra cứu">
+        <select id="range" aria-label="Khoảng thời gian">
+          <option value="30">30 phút qua</option>
+          <option value="120">2 giờ qua</option>
+          <option value="1440" selected>24 giờ qua</option>
+        </select>
+        <button class="btn" type="submit">Tra</button>
+      </form>
+      <p class="hint">SĐT chỉ dùng để băm tại máy chủ, sự kiện không chứa SĐT.</p>
+      <details class="scen-wrap" id="scenWrap" open>
+        <summary>6 ca mẫu cho buổi demo</summary>
+        <div class="scen" id="scenList"></div>
+      </details>
+    </section>
+    <div id="results" class="results"></div>
+    <div id="journey"></div>
+  </div>
+
+  <!-- TỔNG QUAN -->
+  <div class="view" id="tong-quan" hidden>
+    <section>
+      <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:baseline">
+        <h2>Tổng quan 60 phút qua</h2>
+        <span class="small muted" id="ovTime"></span>
+      </div>
+      <p class="sub">Đọc từ cùng các hành trình ở màn Tra cứu. Cảnh báo bật khi nhiều giao dịch gãy cùng trạm, cùng đối tác trong 15 phút, trước khi ticket dồn về.</p>
+      <div class="kpis" id="kpis"></div>
+    </section>
+    <section>
+      <h2>Cảnh báo</h2>
+      <div class="alerts" id="alerts"></div>
+    </section>
+    <section>
+      <h2>Theo luồng</h2>
+      <div class="table-wrap"><table id="flowTable"></table></div>
+    </section>
+    <section class="grid2">
+      <div class="card"><h3>Trạm hay gãy</h3><p class="small muted">Bấm một dòng để mở ca mẫu.</p><div class="table-wrap"><table id="breakTable"></table></div></div>
+      <div class="card"><h3>Phụ thuộc lỗi nhưng không chặn</h3><p class="small muted">Luồng vẫn chạy nhưng khách chịu ảnh hưởng: mất giảm giá, phải chờ thêm.</p><div class="table-wrap"><table id="softTable"></table></div></div>
+    </section>
+    <section class="grid2">
+      <div class="card"><h3>Danh mục bị lệch</h3><p class="small muted">Trạm hoặc lời gọi có trong sự kiện nhưng chưa có trong danh mục luồng. Team sở hữu cần cập nhật.</p><div class="table-wrap"><table id="driftTable"></table></div></div>
+      <div class="card"><h3>Nguồn sự kiện</h3><p class="small muted">Trạm đã tích hợp SDK và trạm đọc qua adapter log. Sự kiện sai chuẩn vào DLQ.</p><div id="ingest"></div></div>
+    </section>
+  </div>
+
+  <!-- DANH MỤC LUỒNG -->
+  <div class="view" id="danh-muc" hidden>
+    <section>
+      <h2>Danh mục luồng</h2>
+      <p class="sub">Mỗi luồng khai báo biến thể, các trạm chính, lời gọi phụ của từng trạm và kiểu phụ thuộc, team sở hữu, định danh vào ra, mã lỗi thường gặp. Đây là tài liệu sống: collector dùng nó để đánh giá hành trình, người mới đọc nó để hiểu luồng.</p>
+    </section>
+    <div class="cat">
+      <div class="flist" id="flowList"></div>
+      <div id="flowDetail"></div>
+    </div>
+  </div>
+
+  <!-- BẢN ĐỒ BỐI CẢNH -->
+  <div class="view" id="ban-do" hidden>
+    <section>
+      <h2>Giao dịch MoMo đi qua sáu vùng</h2>
+      <p class="sub">Bản đồ gom service theo vùng chức năng, dựng từ tài liệu của các team trên wiki. Mỗi luồng trong danh mục là một đường đi qua các vùng này. Mức chi tiết là giả định của đội, team sở hữu chỉnh khi duyệt.</p>
+      <div class="diagram" id="ctxMap"></div>
+    </section>
+    <section>
+      <h3>Định danh mỗi vùng sinh ra</h3>
+      <p class="sub">Cầm một mã trong tay thì biết mã đó sinh ở đâu và tra tiếp ở đâu. Collector nối các trạm bằng chính những mã này.</p>
+      <div class="table-wrap"><table>
+        <tr><th style="width:18%">Vùng</th><th style="width:36%">Team</th><th>Định danh</th></tr>
+        <tr><td><b>Kênh vào</b></td><td>App Platform, Online Payment, Merchant Solutions</td><td><code>cmdId</code>, <code>orderId</code> của merchant, số VA</td></tr>
+        <tr><td><b>Điều phối</b></td><td>BE ngành hàng (Billpay, Telco, Bank), Payment Platform</td><td><code>itemId</code>, <code>purchaseId</code>, <code>cartId</code>, <code>requestId</code></td></tr>
+        <tr><td><b>Phụ thuộc</b></td><td>SOF, Gift, Promotion, Risk, Xác thực</td><td><code>sourceToken</code>, <code>giftId</code>, TID đặt trước</td></tr>
+        <tr><td><b>Tiền và đối tác</b></td><td>Core, Bank, Túi Thần Tài, đối tác ngoài</td><td>TID, <code>parent</code>, <code>napasRef</code>, <code>partnerRef</code></td></tr>
+        <tr><td><b>Sau giao dịch</b></td><td>Promotion (Kindle), After Payment, CRM</td><td><code>eventId</code>, TID cashback, mã hoàn tiền</td></tr>
+      </table></div>
+    </section>
+  </div>
+</main>
+<script src="/app.js"></script>
+</body>
+</html>

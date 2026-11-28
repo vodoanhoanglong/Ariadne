@@ -1,0 +1,103 @@
+{
+  "503": {
+    "name": "SERVICE_UNAVAILABLE",
+    "meaning": "Dịch vụ phụ thuộc tạm thời không phục vụ",
+    "side": "SYSTEM",
+    "moneyMoved": "NO",
+    "action": "Kiểm sức khỏe dịch vụ phụ thuộc. Retry theo chính sách."
+  },
+  "9000": {
+    "name": "IN_PROCESS",
+    "meaning": "Đối tác chưa trả kết quả cuối",
+    "side": "PARTNER",
+    "moneyMoved": "YES",
+    "action": "Chờ job pending truy vấn lại đối tác (tối đa 6 lần). Không hoàn tay.",
+    "cskh": "Giao dịch đang được MoMo xác nhận với nhà cung cấp. Kết quả cuối có trong 24 giờ. Nếu không thành công, tiền sẽ tự hoàn về nguồn đã thanh toán."
+  },
+  "-63": {
+    "name": "BAD_RESPONSE_FROM_CONNECTOR",
+    "meaning": "Không có phản hồi từ đầu nối nhà cung cấp",
+    "side": "PARTNER",
+    "moneyMoved": "YES",
+    "action": "Kiểm tình trạng đầu nối và nhà cung cấp. Nếu nhiều giao dịch cùng bị, báo đối tác."
+  },
+  "-86002": {
+    "name": "SOF_MAINTENANCE",
+    "meaning": "Nguồn tiền đang bảo trì",
+    "side": "SYSTEM",
+    "moneyMoved": "NO",
+    "action": "Gợi ý khách chọn nguồn tiền khác. SOF kiểm vì sao checkout vẫn gợi ý nguồn đang bảo trì.",
+    "cskh": "Nguồn tiền bạn chọn đang bảo trì nên giao dịch chưa thực hiện, tiền chưa bị trừ. Bạn vui lòng thanh toán lại bằng Ví MoMo hoặc nguồn tiền khác.",
+    "owner": "sof"
+  },
+  "-9000": {
+    "name": "CORE_NO_RESPONSE",
+    "meaning": "Core không trả lời kịp, tiền có thể đã đi",
+    "side": "SYSTEM",
+    "moneyMoved": "MAYBE",
+    "action": "Không retry mù. Đối chiếu lệnh ở Core theo parent trước khi trả bù.",
+    "owner": "core"
+  },
+  "-228": {
+    "name": "NO_TTT",
+    "meaning": "User chưa mở Túi Thần Tài nên không nhận được cashback về túi",
+    "side": "CUSTOMER",
+    "moneyMoved": "NO",
+    "action": "Không cần chuyển dev. Hướng dẫn khách mở Túi Thần Tài theo thể lệ campaign.",
+    "cskh": "Cashback của chương trình được trả về Túi Thần Tài. Tài khoản của bạn chưa mở Túi Thần Tài nên chưa nhận được, bạn vui lòng xem thể lệ chương trình."
+  },
+  "-313": {
+    "name": "TTT_LOCKED",
+    "meaning": "Túi Thần Tài của user đang bị khóa",
+    "side": "CUSTOMER",
+    "moneyMoved": "NO",
+    "action": "Chuyển team Túi Thần Tài kiểm trạng thái túi.",
+    "owner": "ttt"
+  },
+  "-106": {
+    "name": "DUPLICATED_REQUEST",
+    "meaning": "Trùng requestId, lệnh đã được xử lý trước đó",
+    "side": "SYSTEM",
+    "moneyMoved": "YES",
+    "action": "Không trả lại. Tra lệnh gốc theo requestId."
+  },
+  "BANK_LIMIT_EXCEEDED": {
+    "name": "BANK_LIMIT_EXCEEDED",
+    "meaning": "Ngân hàng phát hành từ chối: thẻ vượt hạn mức giao dịch trong ngày",
+    "side": "CUSTOMER",
+    "moneyMoved": "NO",
+    "action": "Không cần chuyển dev. Hướng dẫn khách thử lại sau 0 giờ hoặc liên hệ ngân hàng để nâng hạn mức.",
+    "cskh": "Ngân hàng của bạn đã từ chối giao dịch vì thẻ vượt hạn mức trong ngày, tiền chưa rời tài khoản ngân hàng. Bạn có thể thử lại sau 0 giờ hoặc liên hệ ngân hàng để nâng hạn mức."
+  },
+  "OTP_EXPIRED": {
+    "name": "OTP_EXPIRED",
+    "meaning": "User không nhập OTP kịp thời hạn",
+    "side": "CUSTOMER",
+    "moneyMoved": "NO",
+    "action": "Không cần chuyển dev. Hướng dẫn khách thực hiện lại.",
+    "cskh": "Mã OTP đã hết hạn nên giao dịch chưa thực hiện, tiền chưa bị trừ. Bạn vui lòng thực hiện lại và nhập OTP trong thời gian quy định."
+  },
+  "INSUFFICIENT_BALANCE": {
+    "name": "INSUFFICIENT_BALANCE",
+    "meaning": "Số dư nguồn tiền không đủ",
+    "side": "CUSTOMER",
+    "moneyMoved": "NO",
+    "action": "Không cần chuyển dev.",
+    "cskh": "Số dư nguồn tiền không đủ nên giao dịch chưa thực hiện. Bạn vui lòng nạp thêm hoặc chọn nguồn tiền khác."
+  },
+  "GIFT.4.TIMEOUT": {
+    "name": "GIFT_TIMEOUT",
+    "meaning": "Gift không phản hồi kịp khi áp voucher",
+    "side": "SYSTEM",
+    "moneyMoved": "NO",
+    "action": "Báo team Gift về timeout. Đơn đã tính theo giá gốc, xem xét bù giảm giá theo chính sách campaign.",
+    "owner": "gift"
+  },
+  "TIMEOUT": {
+    "name": "TIMEOUT",
+    "meaning": "Hết thời gian chờ",
+    "side": "SYSTEM",
+    "moneyMoved": "NO",
+    "action": "Kiểm dịch vụ phụ thuộc."
+  }
+}

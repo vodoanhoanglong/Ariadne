@@ -1,0 +1,15 @@
+{
+  "name": "ariadne-demo",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Ariadne: định nghĩa luồng và trace hành trình giao dịch qua các service chính. Bản demo cho MoMo Tech Contest 2026.",
+  "type": "module",
+  "scripts": {
+    "start": "node src/server.js",
+    "test": "node --test test/*.test.js"
+  },
+  "engines": { "node": ">=20" },
+  "optionalDependencies": {
+    "@anthropic-ai/sdk": "1.8.0"
+  }
+}

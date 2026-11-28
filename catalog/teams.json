@@ -1,0 +1,21 @@
+{
+  "app-platform":     { "name": "App Platform",     "contact": "#app-payment",      "pic": "pic.app" },
+  "billpay":          { "name": "Billpay",          "contact": "#billpay-oncall",   "pic": "pic.billpay" },
+  "telco":            { "name": "Telco",            "contact": "#telco-oncall",     "pic": "pic.telco" },
+  "payment-platform": { "name": "Payment Platform", "contact": "#payx-oncall",      "pic": "pic.payx" },
+  "sof":              { "name": "SOF",              "contact": "#sof-oncall",       "pic": "pic.sof" },
+  "ttt":              { "name": "Túi Thần Tài",     "contact": "#ttt-oncall",       "pic": "pic.ttt" },
+  "bank":             { "name": "Bank",             "contact": "#bank-oncall",      "pic": "pic.bank" },
+  "gift":             { "name": "Gift",             "contact": "#gift-oncall",      "pic": "pic.gift" },
+  "promotion":        { "name": "Promotion",        "contact": "#promotion-oncall", "pic": "pic.promotion" },
+  "risk":             { "name": "Risk",             "contact": "#risk-oncall",      "pic": "pic.risk" },
+  "identity":         { "name": "Xác thực",         "contact": "#auth-oncall",      "pic": "pic.auth" },
+  "core":             { "name": "Core",             "contact": "#core-oncall",      "pic": "pic.core" },
+  "after-payment":    { "name": "After Payment",    "contact": "#after-payment",    "pic": "pic.afterpay" },
+  "data-platform":    { "name": "Data Platform",    "contact": "#cdp-oncall",       "pic": "pic.cdp" },
+  "merchant":         { "name": "Merchant Solutions", "contact": "#merchant-oncall", "pic": "pic.merchant" },
+  "gateway":          { "name": "Online Payment",   "contact": "#gateway-oncall",   "pic": "pic.gateway" },
+  "p2p":              { "name": "P2P",              "contact": "#p2p-oncall",       "pic": "pic.p2p" },
+  "crm":              { "name": "CRM, hoàn tiền",   "contact": "#refund-oncall",    "pic": "pic.refund" },
+  "external":         { "name": "Đối tác ngoài",    "contact": "qua team sở hữu trạm", "pic": "—", "external": true }
+}

@@ -1,0 +1,36 @@
+[
+  {
+    "id": "billpay-settle-log",
+    "file": "billpay-be.log",
+    "note": "BE Billpay chưa tích hợp SDK. Adapter đọc log gạch nợ có sẵn.",
+    "match": { "evt": "billpay.settle" },
+    "flowCode": "PAY_INAPP", "stationCode": "PARTNER_SETTLE", "service": "billpay-be",
+    "keys": { "tid": "tranId", "partnerRef": "partnerRef" },
+    "dims": { "vertical": "=BILLPAY", "partner": "biller" },
+    "attrs": { "amount": "amount" },
+    "status": "status", "errorCode": "code",
+    "calls": [ { "target": "biller-connector", "op": "settle", "status": "depStatus", "errorCode": "depCode", "ms": "depMs" } ]
+  },
+  {
+    "id": "napas-init-log",
+    "file": "napas-cashin.log",
+    "note": "service-napas-cashin chỉ có log. Adapter đọc bước khởi tạo với NAPAS.",
+    "match": { "evt": "napas.init" },
+    "flowCode": "CASHIN", "stationCode": "NAPAS_INIT", "service": "napas-cashin",
+    "keys": { "requestId": "requestId", "napasRef": "napasRef" },
+    "dims": { "channel": "=NAPAS" },
+    "status": "status", "errorCode": "code",
+    "calls": [ { "target": "napas", "op": "init", "status": "depStatus", "errorCode": "depCode", "ms": "depMs" } ]
+  },
+  {
+    "id": "napas-result-log",
+    "file": "napas-cashin.log",
+    "note": "Kết quả ngân hàng phát hành trả về qua NAPAS.",
+    "match": { "evt": "napas.result" },
+    "flowCode": "CASHIN", "stationCode": "ISSUER_BANK", "service": "napas-cashin",
+    "keys": { "napasRef": "napasRef" },
+    "dims": { "channel": "=NAPAS", "bank": "bank" },
+    "status": "status", "errorCode": "code",
+    "calls": [ { "target": "issuer-bank", "op": "debit", "status": "depStatus", "errorCode": "depCode", "ms": "depMs" } ]
+  }
+]

@@ -1,0 +1,18 @@
+{
+  "flowCode": "CASHOUT", "version": 1, "level": "catalog",
+  "name": "Rút tiền về ngân hàng",
+  "summary": "Rút từ ví hoặc Túi Thần Tài về tài khoản ngân hàng.",
+  "owner": "bank",
+  "dimensions": { "channel": ["LINKED_BANK", "FAST_247"], "from": ["WALLET", "TTT"] },
+  "breakpoints": "Ngân hàng trả pending, rút tự động thất bại, sai tên chủ tài khoản.",
+  "stations": [
+    { "code": "APP", "order": 10, "title": "App", "sub": "Nhập số tiền", "service": "app", "team": "app-platform" },
+    { "code": "BANK_BE", "order": 20, "title": "BE Bank", "sub": "Tạo lệnh rút", "service": "transfer", "team": "bank" },
+    { "code": "PAYX_PAY", "order": 30, "title": "Payment Core", "sub": "Thanh toán BANK", "service": "payment-core", "team": "payment-platform" },
+    { "code": "SOF_DEBIT", "order": 40, "title": "SOF", "sub": "Trừ nguồn", "service": "sof", "team": "sof" },
+    { "code": "CORE_POST", "order": 50, "title": "Core", "sub": "Ghi sổ", "service": "core", "team": "core", "moneyMoved": true },
+    { "code": "BANK_CREDIT", "order": 60, "title": "Bank adapter", "sub": "Chuyển về ngân hàng", "service": "bank-adapter", "team": "bank",
+      "dependencies": [ { "target": "issuer-bank", "purpose": "Ghi có tài khoản", "mode": "BLOCK" } ] },
+    { "code": "AFTER_PAY", "order": 90, "title": "Sau giao dịch", "sub": "Thông báo", "service": "after-payment", "team": "after-payment", "async": true }
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  "flowCode": "PAY_GATEWAY", "version": 1, "level": "catalog",
+  "name": "Thanh toán online qua cổng",
+  "summary": "Merchant online gọi cổng thanh toán, hoặc thanh toán token đã liên kết.",
+  "owner": "gateway",
+  "dimensions": { "mode": ["REDIRECT", "APP_TO_APP", "TOKEN"], "capture": ["NOW", "AUTH_THEN_CAPTURE"] },
+  "breakpoints": "IPN về merchant thất bại nên merchant không giao hàng, reversal, token hết hạn.",
+  "stations": [
+    { "code": "MERCHANT_REQ", "order": 10, "title": "Merchant", "sub": "Tạo yêu cầu", "service": "merchant-site", "team": "external" },
+    { "code": "GATEWAY", "order": 20, "title": "Payment Gateway", "sub": "Xác thực, tạo đơn", "service": "payment-gateway", "team": "gateway",
+      "dependencies": [ { "target": "risk", "purpose": "Chống gian lận", "mode": "SOFT" } ] },
+    { "code": "TOKEN", "order": 30, "title": "Token", "sub": "Thanh toán token", "service": "payment-gateway", "team": "gateway", "when": { "mode": ["TOKEN"] } },
+    { "code": "PAYX_PAY", "order": 40, "title": "Payment Core", "sub": "Thanh toán", "service": "payment-core", "team": "payment-platform" },
+    { "code": "CORE_POST", "order": 50, "title": "Core", "sub": "Ghi sổ", "service": "core", "team": "core", "moneyMoved": true },
+    { "code": "IPN", "order": 60, "title": "IPN", "sub": "Báo merchant", "service": "payment-gateway", "team": "gateway",
+      "dependencies": [ { "target": "merchant-ipn", "purpose": "Gửi IPN", "mode": "ASYNC" } ] }
+  ]
+}

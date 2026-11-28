@@ -1,0 +1,17 @@
+{
+  "flowCode": "TRANSFER", "version": 1, "level": "catalog",
+  "name": "Chuyển tiền",
+  "summary": "Ví sang ví, ví sang ngân hàng, nhận chuyển khoản VietQR vào ví.",
+  "owner": "p2p",
+  "dimensions": { "direction": ["WALLET_TO_WALLET", "WALLET_TO_BANK", "BANK_TO_WALLET"], "extra": ["NONE", "LUCKY_MONEY", "CARD"] },
+  "breakpoints": "Sai người nhận, VietQR về nhưng VA không khớp user, ngân hàng nhận trả pending.",
+  "stations": [
+    { "code": "APP", "order": 10, "title": "App", "sub": "Chọn người nhận", "service": "app", "team": "app-platform" },
+    { "code": "P2P", "order": 20, "title": "P2P", "sub": "Tạo lệnh chuyển", "service": "p2p", "team": "p2p",
+      "dependencies": [ { "target": "risk", "purpose": "Chống gian lận", "mode": "SOFT" } ] },
+    { "code": "PAYX_PAY", "order": 30, "title": "Payment Core", "sub": "Thanh toán", "service": "payment-core", "team": "payment-platform" },
+    { "code": "CORE_POST", "order": 40, "title": "Core", "sub": "Ghi sổ", "service": "core", "team": "core", "moneyMoved": true },
+    { "code": "BANK_OUT", "order": 50, "title": "Bank adapter", "sub": "Chuyển ra ngân hàng", "service": "bank-adapter", "team": "bank", "when": { "direction": ["WALLET_TO_BANK"] } },
+    { "code": "AFTER_PAY", "order": 90, "title": "Sau giao dịch", "sub": "Thông báo hai phía", "service": "after-payment", "team": "after-payment", "async": true }
+  ]
+}

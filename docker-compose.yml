@@ -1,0 +1,15 @@
+services:
+  ariadne:
+    build: .
+    ports:
+      - "8080:8080"
+    environment:
+      # Bật để chấm: tài khoản demo dạng basic auth
+      ARIADNE_DEMO_USER: ${ARIADNE_DEMO_USER:-}
+      ARIADNE_DEMO_PASS: ${ARIADNE_DEMO_PASS:-}
+      # Link trong tin nhắn agent soạn, ví dụ https://ariadne-demo.<domain-nội-bộ>
+      ARIADNE_BASE_URL: ${ARIADNE_BASE_URL:-}
+      # Tùy chọn: agent viết lại bằng Claude
+      ARIADNE_LLM: ${ARIADNE_LLM:-off}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+    restart: unless-stopped

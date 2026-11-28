@@ -1,0 +1,172 @@
+{
+  "app": {
+    "team": "app-platform",
+    "label": "App MoMo",
+    "zone": "CHANNEL"
+  },
+  "billpay-be": {
+    "team": "billpay",
+    "label": "BE Billpay",
+    "zone": "ORCHESTRATION"
+  },
+  "telco-be": {
+    "team": "telco",
+    "label": "BE Telco",
+    "zone": "ORCHESTRATION"
+  },
+  "payment-core": {
+    "team": "payment-platform",
+    "label": "Payment Core (PAYX)",
+    "zone": "ORCHESTRATION"
+  },
+  "payment-gateway": {
+    "team": "gateway",
+    "label": "Payment Gateway",
+    "zone": "ORCHESTRATION"
+  },
+  "p2p": {
+    "team": "p2p",
+    "label": "P2P",
+    "zone": "ORCHESTRATION"
+  },
+  "fee": {
+    "team": "payment-platform",
+    "label": "Fee",
+    "zone": "DEPENDENCY"
+  },
+  "sof": {
+    "team": "sof",
+    "label": "SOF",
+    "zone": "DEPENDENCY"
+  },
+  "wallet-balance": {
+    "team": "sof",
+    "label": "Số dư ví",
+    "zone": "DEPENDENCY"
+  },
+  "compass": {
+    "team": "sof",
+    "label": "Compass (chọn túi)",
+    "zone": "DEPENDENCY"
+  },
+  "golden-goose": {
+    "team": "sof",
+    "label": "SOF Golden Goose",
+    "zone": "DEPENDENCY"
+  },
+  "gift": {
+    "team": "gift",
+    "label": "Gift",
+    "zone": "DEPENDENCY"
+  },
+  "rate-limiter": {
+    "team": "gift",
+    "label": "Giới hạn tốc độ vào Core",
+    "zone": "DEPENDENCY"
+  },
+  "risk": {
+    "team": "risk",
+    "label": "Risk",
+    "zone": "DEPENDENCY"
+  },
+  "auth": {
+    "team": "identity",
+    "label": "Xác thực PIN, OTP",
+    "zone": "DEPENDENCY"
+  },
+  "cdp": {
+    "team": "data-platform",
+    "label": "CDP (segment)",
+    "zone": "DEPENDENCY"
+  },
+  "core": {
+    "team": "core",
+    "label": "Core",
+    "zone": "MONEY"
+  },
+  "ttt": {
+    "team": "ttt",
+    "label": "Túi Thần Tài",
+    "zone": "MONEY"
+  },
+  "bank-adapter": {
+    "team": "bank",
+    "label": "Bank adapter",
+    "zone": "MONEY"
+  },
+  "transfer": {
+    "team": "bank",
+    "label": "service-transfer",
+    "zone": "ORCHESTRATION"
+  },
+  "dispatcher": {
+    "team": "bank",
+    "label": "service-dispatcher",
+    "zone": "ORCHESTRATION"
+  },
+  "napas-cashin": {
+    "team": "bank",
+    "label": "service-napas-cashin",
+    "zone": "MONEY"
+  },
+  "napas": {
+    "team": "external",
+    "label": "NAPAS",
+    "zone": "MONEY"
+  },
+  "issuer-bank": {
+    "team": "external",
+    "label": "Ngân hàng phát hành",
+    "zone": "MONEY"
+  },
+  "biller-connector": {
+    "team": "billpay",
+    "label": "Đầu nối nhà cung cấp",
+    "zone": "MONEY"
+  },
+  "merchant-notify": {
+    "team": "merchant",
+    "label": "Báo merchant",
+    "zone": "MONEY"
+  },
+  "kindle": {
+    "team": "promotion",
+    "label": "Kindle",
+    "zone": "AFTER"
+  },
+  "notification": {
+    "team": "after-payment",
+    "label": "Thông báo",
+    "zone": "AFTER"
+  },
+  "history": {
+    "team": "after-payment",
+    "label": "Lịch sử giao dịch",
+    "zone": "AFTER"
+  },
+  "after-payment": {
+    "team": "after-payment",
+    "label": "Sau giao dịch",
+    "zone": "AFTER"
+  },
+  "refund": {
+    "team": "crm",
+    "label": "Hoàn tiền",
+    "zone": "AFTER"
+  },
+  "merchant-pos": {
+    "team": "merchant",
+    "label": "Máy thu ngân, loa báo",
+    "zone": "MONEY"
+  },
+  "merchant-site": {
+    "team": "external",
+    "label": "Website, app merchant",
+    "zone": "CHANNEL"
+  },
+  "merchant-ipn": {
+    "team": "external",
+    "label": "IPN endpoint merchant",
+    "zone": "MONEY"
+  }
+}

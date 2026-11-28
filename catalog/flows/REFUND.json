@@ -1,0 +1,16 @@
+{
+  "flowCode": "REFUND", "version": 1, "level": "catalog",
+  "name": "Hoàn tiền",
+  "summary": "Hoàn tiền tự động khi pending thất bại, merchant hoàn, hoặc CSKH tạo yêu cầu hoàn.",
+  "owner": "crm",
+  "dimensions": { "trigger": ["PENDING_FAILED", "MERCHANT", "CSKH"], "to": ["SOURCE", "WALLET"] },
+  "links": [ { "flowCode": "PAY_INAPP", "from": "parent", "to": "tid", "label": "Giao dịch gốc" } ],
+  "breakpoints": "Hoàn trùng, hoàn về nguồn đã đóng, hoàn tay trong khi job pending vẫn chạy.",
+  "stations": [
+    { "code": "TRIGGER", "order": 10, "title": "Nguồn yêu cầu", "sub": "Job, merchant, CSKH", "service": "refund", "team": "crm" },
+    { "code": "REFUND_CHECK", "order": 20, "title": "Hoàn tiền", "sub": "Kiểm giao dịch gốc", "service": "refund", "team": "crm" },
+    { "code": "CORE_REVERSE", "order": 30, "title": "Core", "sub": "Ghi sổ hoàn", "service": "core", "team": "core", "moneyMoved": true },
+    { "code": "SOF_CREDIT", "order": 40, "title": "SOF", "sub": "Trả về nguồn", "service": "sof", "team": "sof" },
+    { "code": "AFTER_PAY", "order": 90, "title": "Sau giao dịch", "sub": "Thông báo", "service": "after-payment", "team": "after-payment", "async": true }
+  ]
+}

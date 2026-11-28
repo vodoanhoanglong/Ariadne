@@ -1,0 +1,78 @@
+{
+  "flowCode": "PAY_INAPP",
+  "version": 1,
+  "level": "detailed",
+  "name": "Thanh toán dịch vụ trong app",
+  "summary": "Hóa đơn điện nước, nạp điện thoại, mua vé, mua sắm trong mini app.",
+  "owner": "payment-platform",
+  "dimensions": {
+    "vertical": ["BILLPAY", "TELCO"],
+    "sof": ["WALLET", "TTT", "LINKED_BANK"],
+    "promo": ["NONE", "USER_PICK", "AUTO_PICK"],
+    "bills": ["SINGLE", "MULTI"]
+  },
+  "moneyLabels": { "MOVED": "Tiền đã trừ", "NOT_MOVED": "Tiền chưa bị trừ", "MAYBE": "Tiền có thể đã trừ" },
+  "links": [ { "flowCode": "PROMO_CASHBACK", "from": "tid", "to": "parent", "label": "Cashback sau thanh toán" } ],
+  "stations": [
+    { "code": "APP_CONFIRM", "order": 10, "title": "App", "sub": "Thanh toán an toàn", "service": "app", "team": "app-platform",
+      "purpose": "User xác nhận thanh toán trên màn Thanh toán an toàn.", "outputKeys": ["cmdId"] },
+    { "code": "BILL_QUERY", "order": 20, "title": "BE Billpay", "sub": "Truy vấn hóa đơn", "service": "billpay-be", "team": "billpay",
+      "when": { "vertical": ["BILLPAY"] }, "slaMs": 3000,
+      "purpose": "Lấy nợ từ nhà cung cấp, tạo item thanh toán.",
+      "inputKeys": ["cmdId"], "outputKeys": ["itemId"],
+      "dependencies": [ { "target": "biller-connector", "op": "query", "purpose": "Truy vấn nợ", "mode": "BLOCK" } ] },
+    { "code": "TELCO_ORDER", "order": 20, "title": "BE Telco", "sub": "Tạo đơn nạp", "service": "telco-be", "team": "telco",
+      "when": { "vertical": ["TELCO"] }, "slaMs": 1000,
+      "purpose": "Kiểm số thuê bao, tạo item nạp điện thoại.",
+      "inputKeys": ["cmdId"], "outputKeys": ["itemId"], "dependencies": [] },
+    { "code": "PAYX_CHECKOUT", "order": 30, "title": "Payment Core", "sub": "Checkout", "service": "payment-core", "team": "payment-platform",
+      "slaMs": 2000,
+      "purpose": "Tạo đơn, tính phí, chọn nguồn tiền, áp khuyến mãi, lấy TID đặt trước.",
+      "inputKeys": ["itemId"], "outputKeys": ["purchaseId", "cartId", "tid"],
+      "dependencies": [
+        { "target": "fee", "purpose": "Phí dịch vụ", "mode": "BLOCK" },
+        { "target": "sof", "op": "recommend", "purpose": "Gợi ý nguồn tiền", "mode": "FALLBACK", "effect": "Dùng Ví MoMo" },
+        { "target": "gift", "purpose": "Áp hoặc tự chọn voucher", "mode": "SOFT", "effect": "Tính theo giá gốc, user mất giảm giá", "when": { "promo": ["USER_PICK", "AUTO_PICK"] } },
+        { "target": "risk", "purpose": "Chống gian lận", "mode": "SOFT", "effect": "Bắt OTP hoặc chờ màn loading" },
+        { "target": "sof", "op": "tid", "purpose": "Cấp TID đặt trước", "mode": "SOFT", "effect": "Chờ màn loading" }
+      ] },
+    { "code": "PAYX_CONFIRM", "order": 40, "title": "Payment Core", "sub": "Confirm", "service": "payment-core", "team": "payment-platform",
+      "slaMs": 1000, "purpose": "User nhập PIN, Payment Core xác nhận lệnh.",
+      "inputKeys": ["purchaseId"],
+      "dependencies": [
+        { "target": "auth", "purpose": "Kiểm PIN", "mode": "BLOCK" },
+        { "target": "risk", "op": "final", "purpose": "Kiểm lần cuối", "mode": "SOFT", "effect": "Bỏ qua bước kiểm cuối" }
+      ] },
+    { "code": "SOF_DEBIT", "order": 50, "title": "SOF", "sub": "Trừ nguồn tiền", "service": "sof", "team": "sof",
+      "slaMs": 1500, "purpose": "Trừ tiền từ nguồn user đã chọn.",
+      "inputKeys": ["tid"], "outputKeys": ["sourceToken"], "knownErrors": ["-86002", "INSUFFICIENT_BALANCE"],
+      "dependencies": [
+        { "target": "wallet-balance", "purpose": "Kiểm và trừ số dư ví", "mode": "BLOCK", "when": { "sof": ["WALLET"] } },
+        { "target": "ttt", "purpose": "Trừ Túi Thần Tài", "mode": "BLOCK", "when": { "sof": ["TTT"] } },
+        { "target": "bank-adapter", "purpose": "Trừ tiền ngân hàng liên kết", "mode": "BLOCK", "when": { "sof": ["LINKED_BANK"] } }
+      ] },
+    { "code": "CORE_POST", "order": 60, "title": "Core", "sub": "Ghi sổ", "service": "core", "team": "core",
+      "slaMs": 500, "moneyMoved": true, "purpose": "Ghi sổ giao dịch. Từ đây tiền đã rời nguồn của user.",
+      "inputKeys": ["tid"], "dependencies": [] },
+    { "code": "PARTNER_SETTLE", "order": 70, "title": "BE Billpay", "sub": "Gạch nợ đối tác", "service": "billpay-be", "team": "billpay",
+      "when": { "vertical": ["BILLPAY"] }, "slaMs": 30000, "source": "ADAPTER_LOG",
+      "purpose": "Gửi lệnh gạch nợ sang nhà cung cấp.",
+      "inputKeys": ["tid"], "outputKeys": ["partnerRef"], "knownErrors": ["9000", "-63"],
+      "dependencies": [ { "target": "biller-connector", "op": "settle", "purpose": "Gạch nợ", "mode": "BLOCK", "timeoutMs": 30000 } ] },
+    { "code": "TELCO_TOPUP", "order": 70, "title": "BE Telco", "sub": "Nạp nhà mạng", "service": "telco-be", "team": "telco",
+      "when": { "vertical": ["TELCO"] }, "slaMs": 5000, "purpose": "Gửi lệnh nạp sang nhà mạng.",
+      "inputKeys": ["tid"], "outputKeys": ["partnerRef"], "knownErrors": ["9000"], "dependencies": [] },
+    { "code": "PAYX_PENDING", "order": 80, "title": "Payment Core", "sub": "Xử lý pending", "service": "payment-core", "team": "payment-platform",
+      "optional": true, "purpose": "Job truy vấn lại đối tác định kỳ, sẽ chốt thành công hoặc chuyển sang hoàn tiền.",
+      "inputKeys": ["tid"],
+      "dependencies": [ { "target": "billpay-be", "purpose": "Truy vấn trạng thái", "mode": "ASYNC" } ] },
+    { "code": "AFTER_PAY", "order": 90, "title": "Sau giao dịch", "sub": "Noti, LSGD, Kindle", "service": "after-payment", "team": "after-payment",
+      "async": true, "slaMs": 5000, "purpose": "Gửi thông báo, ghi lịch sử, đẩy event cho khuyến mãi.",
+      "inputKeys": ["tid"],
+      "dependencies": [
+        { "target": "notification", "purpose": "Báo kết quả", "mode": "ASYNC" },
+        { "target": "history", "purpose": "Ghi lịch sử giao dịch", "mode": "ASYNC" },
+        { "target": "kindle", "purpose": "Xét khuyến mãi", "mode": "ASYNC" }
+      ] }
+  ]
+}

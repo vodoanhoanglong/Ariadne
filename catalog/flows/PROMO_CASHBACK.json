@@ -1,0 +1,169 @@
+{
+  "flowCode": "PROMO_CASHBACK",
+  "version": 3,
+  "level": "detailed",
+  "name": "Cashback sau thanh toán",
+  "summary": "Giao dịch thanh toán khớp campaign, cashback trả về Túi Thần Tài. Nối với luồng thanh toán qua parent = TID gốc.",
+  "owner": "promotion",
+  "dimensions": {
+    "pocket": [
+      "OLD",
+      "NEW"
+    ],
+    "campaign": [
+      "TTT_PLUS",
+      "MERCHANT"
+    ]
+  },
+  "moneyLabels": {
+    "MOVED": "Cashback đã vào túi",
+    "NOT_MOVED": "Chưa trả cashback",
+    "MAYBE": "Cashback có thể đã vào túi"
+  },
+  "links": [
+    {
+      "flowCode": "PAY_INAPP",
+      "from": "parent",
+      "to": "tid",
+      "label": "Giao dịch thanh toán gốc"
+    },
+    {
+      "flowCode": "PAY_QR",
+      "from": "parent",
+      "to": "tid",
+      "label": "Giao dịch thanh toán gốc"
+    }
+  ],
+  "stations": [
+    {
+      "code": "CORE_EVENT",
+      "order": 10,
+      "title": "Core",
+      "sub": "Event thanh toán",
+      "service": "core",
+      "team": "core",
+      "purpose": "Giao dịch thanh toán thành công, Core bắn event.",
+      "outputKeys": [
+        "parent",
+        "eventId"
+      ]
+    },
+    {
+      "code": "KINDLE_MATCH",
+      "order": 20,
+      "title": "Kindle",
+      "sub": "Khớp campaign",
+      "service": "kindle",
+      "team": "promotion",
+      "slaMs": 2000,
+      "purpose": "Event khớp trigger thanh toán, kiểm user thuộc segment của campaign.",
+      "inputKeys": [
+        "eventId"
+      ],
+      "outputKeys": [],
+      "dependencies": [
+        {
+          "target": "cdp",
+          "purpose": "Kiểm segment",
+          "mode": "BLOCK"
+        }
+      ]
+    },
+    {
+      "code": "GIFT_SEND",
+      "order": 30,
+      "title": "Gift",
+      "sub": "Gửi cashback",
+      "service": "gift",
+      "team": "gift",
+      "slaMs": 5000,
+      "purpose": "Kiểm quà, gửi lệnh cashback. Vào Core qua giới hạn 10 rps.",
+      "inputKeys": [
+        "eventId"
+      ],
+      "outputKeys": [
+        "requestId"
+      ],
+      "dependencies": [
+        {
+          "target": "rate-limiter",
+          "purpose": "Giới hạn tốc độ vào Core",
+          "mode": "BLOCK"
+        }
+      ]
+    },
+    {
+      "code": "SOF_GG",
+      "order": 40,
+      "title": "SOF Golden Goose",
+      "sub": "Chọn túi, gửi Core",
+      "service": "golden-goose",
+      "team": "sof",
+      "slaMs": 3000,
+      "purpose": "Xác định user dùng túi cũ hay mới, chuyển lệnh investcashout_cashback sang Core.",
+      "inputKeys": [
+        "requestId"
+      ],
+      "knownErrors": [
+        "-9000",
+        "-228",
+        "-313",
+        "503",
+        "-106"
+      ],
+      "dependencies": [
+        {
+          "target": "compass",
+          "purpose": "Xác định túi cũ hay mới",
+          "mode": "BLOCK"
+        },
+        {
+          "target": "core",
+          "op": "cashback",
+          "purpose": "Lệnh investcashout_cashback",
+          "mode": "BLOCK",
+          "timeoutMs": 30000
+        }
+      ]
+    },
+    {
+      "code": "CORE_CASHBACK",
+      "order": 50,
+      "title": "Core",
+      "sub": "Ghi cashback",
+      "service": "core",
+      "team": "core",
+      "moneyMoved": true,
+      "slaMs": 2000,
+      "purpose": "Ghi sổ lệnh cashback với parent = TID gốc, cộng vào Túi Thần Tài.",
+      "inputKeys": [
+        "requestId",
+        "parent"
+      ],
+      "outputKeys": [
+        "cbTid"
+      ]
+    },
+    {
+      "code": "AFTER_CB",
+      "order": 90,
+      "title": "Sau giao dịch",
+      "sub": "Thông báo",
+      "service": "after-payment",
+      "team": "after-payment",
+      "async": true,
+      "slaMs": 5000,
+      "purpose": "Thông báo đã nhận cashback.",
+      "inputKeys": [
+        "cbTid"
+      ],
+      "dependencies": [
+        {
+          "target": "notification",
+          "purpose": "Báo cashback",
+          "mode": "ASYNC"
+        }
+      ]
+    }
+  ]
+}

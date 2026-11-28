@@ -1,0 +1,462 @@
+/*
+ * Dữ liệu mẫu, khớp các kịch bản và use case trong tài liệu thiết kế.
+ * Giờ demo cố định: 25/11/2026 10:44:00 (+07:00). Mọi tên team, kênh, PIC, số liệu là minh họa.
+ */
+import type { Component, FlowStep, FlowSwitch, FlowVersion, Journey, StepEdge, StepEvent, Team, TraceCall } from "../../types";
+
+export const DEMO_NOW = Date.parse("2026-11-25T10:44:00+07:00");
+const DAY = "2026-11-25";
+const at = (hms: string, day = DAY) => `${day}T${hms}+07:00`;
+
+/* ---------------- Catalog ---------------- */
+
+export const TEAMS: Team[] = [
+  { teamCode: "billpay", name: "Thanh toán hóa đơn", description: "Điện, nước, internet: tra cứu và gạch nợ với nhà cung cấp", contactChannel: "#billpay-oncall", contactUrl: "https://slack.com/app_redirect?channel=billpay-oncall", picDefault: "Trần Minh Khoa", active: true },
+  { teamCode: "payx", name: "Nền tảng thanh toán", description: "Lõi xử lý mọi giao dịch trả tiền trong app", contactChannel: "#payx-oncall", contactUrl: "https://slack.com/app_redirect?channel=payx-oncall", picDefault: "Lê Thu Hà", active: true },
+  { teamCode: "app", name: "Ứng dụng MoMo", description: "Các màn hình người dùng chạm vào khi trả tiền", contactChannel: "#app-payment", contactUrl: "https://slack.com/app_redirect?channel=app-payment", picDefault: "Phạm Quốc Bảo", active: true },
+  { teamCode: "sof", name: "Nguồn tiền", description: "Trừ tiền từ Ví MoMo hoặc ngân hàng liên kết", contactChannel: "#sof-oncall", contactUrl: "https://slack.com/app_redirect?channel=sof-oncall", picDefault: "Nguyễn Hoàng Yến", active: true },
+  { teamCode: "ttt", name: "Túi Thần Tài", description: "Sản phẩm sinh lời, cũng dùng để trả tiền", contactChannel: "#ttt-oncall", contactUrl: "https://slack.com/app_redirect?channel=ttt-oncall", picDefault: "Võ Đức Thịnh", active: true },
+  { teamCode: "core", name: "Sổ cái", description: "Ghi nhận giao dịch và số dư của mọi ví", contactChannel: "#core-oncall", contactUrl: "https://slack.com/app_redirect?channel=core-oncall", picDefault: "Đặng Ngọc Lan", active: true },
+  { teamCode: "after", name: "Sau thanh toán", description: "Thông báo, lịch sử và các việc chạy sau khi trả tiền xong", contactChannel: "#after-payment", contactUrl: "https://slack.com/app_redirect?channel=after-payment", picDefault: "Bùi Gia Huy", active: true },
+  { teamCode: "promo", name: "Khuyến mãi", description: "Mã giảm giá và ưu đãi khi thanh toán", contactChannel: "#promotion-oncall", contactUrl: "https://slack.com/app_redirect?channel=promotion-oncall", picDefault: "Hồ Thanh Tâm", active: true },
+  { teamCode: "gift", name: "Quà tặng", description: "Voucher và tiền thưởng sau giao dịch", contactChannel: "#gift-oncall", contactUrl: "https://slack.com/app_redirect?channel=gift-oncall", picDefault: "Ngô Bảo Trân", active: true },
+  { teamCode: "bank", name: "Ngân hàng", description: "Nạp, rút tiền và kết nối NAPAS", contactChannel: "#bank-oncall", contactUrl: "https://slack.com/app_redirect?channel=bank-oncall", picDefault: "Phan Tuấn Kiệt", active: true },
+  { teamCode: "risk", name: "Chống gian lận", description: "Chấm điểm rủi ro, chặn giao dịch đáng ngờ", contactChannel: "#risk-oncall", contactUrl: "https://slack.com/app_redirect?channel=risk-oncall", picDefault: "Đỗ Mai Anh", active: true },
+  { teamCode: "merchant", name: "Đối tác cửa hàng", description: "Báo kết quả thanh toán cho cửa hàng", contactChannel: "#merchant-oncall", contactUrl: "https://slack.com/app_redirect?channel=merchant-oncall", picDefault: "Huỳnh Nhật Nam", active: true },
+];
+
+export const COMPONENTS: Component[] = [
+  { componentCode: "PaymentConfirm", layer: "APP", name: "Màn xác nhận thanh toán", description: "Người dùng xem lại số tiền và nhập mã PIN", teamCode: "app", active: true },
+  { componentCode: "QrScanScreen", layer: "APP", name: "Màn quét mã QR", description: "Mở camera, đọc mã QR của cửa hàng", teamCode: "app", active: true },
+  { componentCode: "CashoutScreen", layer: "APP", name: "Màn rút tiền", description: "Chọn ngân hàng và số tiền muốn rút", teamCode: "app", active: true },
+  { componentCode: "billpay", layer: "BE", name: "Thanh toán hóa đơn", description: "Tra cứu hóa đơn, gạch nợ với nhà cung cấp", teamCode: "billpay", active: true },
+  { componentCode: "payment-core", layer: "BE", name: "Lõi thanh toán", description: "Tạo đơn, điều phối các bước trả tiền, trả kết quả", teamCode: "payx", active: true },
+  { componentCode: "sof", layer: "BE", name: "Nguồn tiền", description: "Trừ tiền từ Ví MoMo hoặc ngân hàng liên kết", teamCode: "sof", active: true },
+  { componentCode: "ttt", layer: "BE", name: "Túi Thần Tài", description: "Trừ và cộng tiền ở Túi Thần Tài", teamCode: "ttt", active: true },
+  { componentCode: "core", layer: "BE", name: "Sổ cái", description: "Ghi nhận giao dịch vào sổ kế toán", teamCode: "core", active: true },
+  { componentCode: "after-payment", layer: "BE", name: "Xử lý sau thanh toán", description: "Gửi thông báo, lưu lịch sử, kích hoạt quà", teamCode: "after", active: true },
+  { componentCode: "kindle", layer: "BE", name: "Khuyến mãi", description: "Áp mã giảm giá, tính ưu đãi cho giao dịch", teamCode: "promo", active: true },
+  { componentCode: "gift", layer: "BE", name: "Quà tặng", description: "Phát voucher, hoàn tiền thưởng sau giao dịch", teamCode: "gift", active: true },
+  { componentCode: "risk", layer: "BE", name: "Chống gian lận", description: "Chấm điểm rủi ro trước khi trừ tiền", teamCode: "risk", active: true },
+  { componentCode: "bank-transfer", layer: "BE", name: "Nạp tiền từ ngân hàng", description: "Nhận tiền từ ngân hàng chuyển vào ví", teamCode: "bank", active: true },
+  { componentCode: "napas", layer: "BE", name: "Cổng NAPAS", description: "Kết nối mạng thanh toán liên ngân hàng NAPAS", teamCode: "bank", active: true },
+  { componentCode: "bank-cashout", layer: "BE", name: "Rút tiền về ngân hàng", description: "Chuyển tiền từ ví về tài khoản ngân hàng", teamCode: "bank", active: false },
+  { componentCode: "merchant-notify", layer: "BE", name: "Báo cửa hàng", description: "Báo cho cửa hàng biết đã nhận được tiền", teamCode: "merchant", active: true },
+  { componentCode: "biller-evn", layer: "BE", name: "Điện lực EVN HCM", description: "Nhà cung cấp điện, kết nối qua Billpay", teamCode: "billpay", active: true, external: "EVN HCM, qua connector của Billpay" },
+  { componentCode: "biller-water", layer: "BE", name: "Công ty cấp nước", description: "Nhà cung cấp nước, kết nối qua Billpay", teamCode: "billpay", active: true, external: "Nhà cung cấp nước, qua connector của Billpay" },
+  { componentCode: "bank-issuer", layer: "BE", name: "Ngân hàng phát hành thẻ", description: "Ngân hàng của người dùng, duyệt hoặc từ chối giao dịch", teamCode: null, active: true, external: "Ngân hàng phát hành thẻ, bên ngoài MoMo" },
+  { componentCode: "linked-bank", layer: "BE", name: "Ngân hàng liên kết", description: "Ngân hàng người dùng liên kết với ví", teamCode: null, active: true, external: "Ngân hàng liên kết, bên ngoài MoMo" },
+];
+
+type S = [code: string, title: string, comp: string, slaMs: number, seq: number];
+const steps = (arr: S[]): FlowStep[] => arr.map(([stepCode, title, componentCode, slaMs, seq]) => ({ stepCode, title, componentCode, slaMs, seq }));
+const edges = (arr: [string, string][]): StepEdge[] => arr.map(([fromStep, toStep]) => ({ fromStep, toStep }));
+
+const PAY3_STEPS = steps([
+  ["BILL_INFO", "Truy vấn hóa đơn", "billpay", 3000, 10],
+  ["CHECKOUT", "Checkout", "payment-core", 2000, 20],
+  ["CONFIRM", "Xác nhận, PIN", "PaymentConfirm", 60000, 30],
+  ["SOF_DEBIT", "Trừ Ví MoMo", "sof", 1000, 40],
+  ["TTT_DEBIT", "Trừ Túi Thần Tài", "ttt", 1500, 41],
+  ["LEDGER", "Ghi sổ", "core", 1000, 50],
+  ["BILLER_SETTLE", "Gạch nợ", "billpay", 30000, 60],
+  ["PENDING", "Xử lý pending", "payment-core", 600000, 71],
+  ["RESULT_OK", "Thành công", "payment-core", 2000, 80],
+  ["REFUND", "Hoàn tiền", "payment-core", 60000, 81],
+  ["AFTER_PAY", "Sau giao dịch", "after-payment", 5000, 90],
+]);
+const PAY3_EDGES = edges([
+  ["BILL_INFO", "CHECKOUT"], ["CHECKOUT", "CONFIRM"], ["CONFIRM", "SOF_DEBIT"], ["CONFIRM", "TTT_DEBIT"],
+  ["SOF_DEBIT", "LEDGER"], ["TTT_DEBIT", "LEDGER"], ["LEDGER", "BILLER_SETTLE"],
+  ["BILLER_SETTLE", "RESULT_OK"], ["BILLER_SETTLE", "PENDING"], ["BILLER_SETTLE", "REFUND"],
+  ["PENDING", "RESULT_OK"], ["PENDING", "REFUND"], ["RESULT_OK", "AFTER_PAY"], ["REFUND", "AFTER_PAY"],
+]);
+const PAY4_STEPS: FlowStep[] = [
+  ...PAY3_STEPS.map((s) => (s.seq >= 40 ? { ...s, seq: s.seq + 5 } : s)),
+  { stepCode: "FRAUD_SCORE", title: "Chấm gian lận", componentCode: "risk", slaMs: 800, seq: 40 },
+];
+// v4: Chấm gian lận chen giữa Xác nhận và Trừ tiền; chỗ chọn Ví MoMo / Túi Thần Tài dời sang Chấm gian lận
+const PAY4_EDGES = [
+  ...PAY3_EDGES.filter((e) => e.fromStep !== "CONFIRM"),
+  ...edges([["CONFIRM", "FRAUD_SCORE"], ["FRAUD_SCORE", "SOF_DEBIT"], ["FRAUD_SCORE", "TTT_DEBIT"]]),
+];
+
+const QR1_STEPS = steps([
+  ["QR_SCAN", "Quét QR", "QrScanScreen", 60000, 10],
+  ["CHECKOUT", "Checkout", "payment-core", 2000, 20],
+  ["CONFIRM", "Xác nhận, PIN", "PaymentConfirm", 60000, 30],
+  ["SOF_DEBIT", "Trừ nguồn tiền", "sof", 3000, 40],
+  ["LEDGER", "Ghi sổ", "core", 1000, 50],
+  ["RESULT_FAIL", "Báo thất bại", "payment-core", 2000, 51],
+  ["MERCHANT_NOTIFY", "Báo merchant", "merchant-notify", 5000, 60],
+  ["AFTER_PAY", "Sau giao dịch", "after-payment", 5000, 70],
+]);
+const QR1_EDGES = edges([
+  ["QR_SCAN", "CHECKOUT"], ["CHECKOUT", "CONFIRM"], ["CONFIRM", "SOF_DEBIT"], ["SOF_DEBIT", "LEDGER"],
+  ["SOF_DEBIT", "RESULT_FAIL"], ["LEDGER", "MERCHANT_NOTIFY"], ["MERCHANT_NOTIFY", "AFTER_PAY"], ["RESULT_FAIL", "AFTER_PAY"],
+]);
+
+export const FLOW_META: Record<string, { name: string; ownerTeam: string; description: string }> = {
+  PAY_INAPP: { name: "Thanh toán dịch vụ trong app", ownerTeam: "payx", description: "Hóa đơn điện nước, nạp điện thoại, mua vé, mini app" },
+  PAY_QR: { name: "Thanh toán QR tại quầy", ownerTeam: "payx", description: "Quét QR cửa hàng hoặc đưa mã cho thu ngân" },
+  CASHIN: { name: "Nạp tiền vào ví", ownerTeam: "bank", description: "Ngân hàng liên kết, thẻ ATM qua NAPAS, VietQR" },
+  PROMO_CASHBACK: { name: "Khuyến mãi sau giao dịch", ownerTeam: "promo", description: "Luồng con: trả cashback, xu sau giao dịch" },
+  CASHOUT: { name: "Rút tiền về ngân hàng", ownerTeam: "bank", description: "Rút từ ví hoặc Túi Thần Tài về ngân hàng" },
+};
+
+const fv = (flowCode: string, version: number, rest: Omit<FlowVersion, "flowCode" | "version" | "name" | "ownerTeam">): FlowVersion => ({
+  flowCode,
+  version,
+  name: FLOW_META[flowCode].name,
+  ownerTeam: FLOW_META[flowCode].ownerTeam,
+  ...rest,
+});
+
+export const FLOW_VERSIONS: FlowVersion[] = [
+  fv("PAY_INAPP", 2, {
+    status: "RETIRED",
+    publishedAt: at("09:00:00", "2026-08-12"),
+    activeFrom: at("09:00:00", "2026-08-12"),
+    activeTo: at("09:12:40", "2026-10-02"),
+    steps: PAY3_STEPS.filter((s) => s.stepCode !== "TTT_DEBIT"),
+    edges: PAY3_EDGES.filter((e) => e.fromStep !== "TTT_DEBIT" && e.toStep !== "TTT_DEBIT"),
+    note: "Chỉ còn dùng để hiển thị hành trình đã chạy theo v2.",
+  }),
+  fv("PAY_INAPP", 3, {
+    status: "PUBLISHED",
+    baseVersion: 2,
+    publishedAt: at("09:00:00", "2026-10-02"),
+    activeFrom: at("08:41:07", "2026-10-02"),
+    steps: PAY3_STEPS,
+    edges: PAY3_EDGES,
+    note: "Thêm nhánh Trừ Túi Thần Tài sau Xác nhận. Đang được thay dần bằng v4; team bấm Ngừng v3 khi thanh chuyển gần 100%.",
+  }),
+  fv("PAY_INAPP", 4, {
+    status: "PUBLISHED",
+    baseVersion: 3,
+    publishedAt: at("10:30:00"),
+    activeFrom: at("10:20:31"),
+    steps: PAY4_STEPS,
+    edges: PAY4_EDGES,
+    note: "Thêm Chấm gian lận (team Chống gian lận) giữa Xác nhận và Trừ tiền. Chỗ chọn Ví MoMo hay Túi Thần Tài dời sang Chấm gian lận. Team Chống gian lận deploy từ 10:20, team Nền tảng thanh toán publish lúc 10:30.",
+  }),
+  fv("PAY_INAPP", 5, {
+    status: "DRAFT",
+    baseVersion: 4,
+    steps: [
+      ...PAY4_STEPS.map((s) => (s.stepCode === "AFTER_PAY" ? { ...s, slaMs: 8000 } : s)),
+      { stepCode: "E_INVOICE", title: "Gửi hóa đơn điện tử", componentCode: "billpay", slaMs: 5000, seq: 85 },
+    ],
+    edges: [
+      ...PAY4_EDGES.filter((e) => !(e.fromStep === "RESULT_OK" && e.toStep === "AFTER_PAY")),
+      ...edges([["RESULT_OK", "E_INVOICE"], ["E_INVOICE", "AFTER_PAY"]]),
+    ],
+    note: "Team Thanh toán hóa đơn thêm bước Gửi hóa đơn điện tử sau khi thanh toán thành công, bắt đầu deploy dần lúc 10:43:50. Sau giao dịch nới SLA lên 8s vì phải chờ hóa đơn.",
+  }),
+  fv("PAY_QR", 1, {
+    status: "PUBLISHED",
+    publishedAt: at("09:00:00", "2026-09-15"),
+    activeFrom: at("09:00:00", "2026-09-15"),
+    steps: QR1_STEPS,
+    edges: QR1_EDGES,
+    note: "Rẽ nhánh ở Trừ nguồn tiền: trừ được thì ghi sổ và báo merchant, không thì báo thất bại.",
+  }),
+  fv("PAY_QR", 2, {
+    status: "PUBLISHED",
+    baseVersion: 1,
+    publishedAt: at("10:40:00"),
+    activeFrom: at("10:05:12"),
+    steps: [...QR1_STEPS, { stepCode: "FRAUD_SCORE", title: "Chấm gian lận", componentCode: "risk", slaMs: 800, seq: 35 }],
+    edges: [
+      ...QR1_EDGES.filter((e) => !(e.fromStep === "CONFIRM" && e.toStep === "SOF_DEBIT")),
+      ...edges([["CONFIRM", "FRAUD_SCORE"], ["FRAUD_SCORE", "SOF_DEBIT"]]),
+    ],
+    note: "Thêm Chấm gian lận giữa Xác nhận và Trừ nguồn tiền, giống PAY_INAPP v4. Team Chống gian lận deploy cho QR từ 10:05, team Nền tảng thanh toán publish lúc 10:40.",
+  }),
+  fv("PROMO_CASHBACK", 5, {
+    status: "PUBLISHED",
+    publishedAt: at("09:00:00", "2026-07-01"),
+    activeFrom: at("09:00:00", "2026-07-01"),
+    steps: steps([
+      ["KINDLE_MATCH", "Khớp campaign", "kindle", 1000, 10],
+      ["GIFT_SEND", "Gửi cashback", "gift", 5000, 20],
+      ["SOF_CREDIT", "SOF gửi Core", "sof", 30000, 30],
+      ["CORE_CREDIT", "Core ghi vào túi", "core", 60000, 40],
+      ["TTT_CREDIT", "Cộng tiền vào túi", "ttt", 5000, 50],
+    ]),
+    edges: edges([["KINDLE_MATCH", "GIFT_SEND"], ["GIFT_SEND", "SOF_CREDIT"], ["SOF_CREDIT", "CORE_CREDIT"], ["CORE_CREDIT", "TTT_CREDIT"]]),
+    note: "Luồng con, được gọi từ bước Sau giao dịch của các luồng thanh toán.",
+  }),
+  fv("CASHIN", 2, {
+    status: "PUBLISHED",
+    publishedAt: at("09:00:00", "2026-09-01"),
+    activeFrom: at("09:00:00", "2026-09-01"),
+    steps: steps([
+      ["CASHIN_INIT", "Khởi tạo lệnh", "bank-transfer", 2000, 10],
+      ["NAPAS_INIT", "Gửi NAPAS", "napas", 3000, 20],
+      ["BANK_OTP", "OTP ngân hàng", "napas", 120000, 30],
+      ["LEDGER", "Ghi sổ", "core", 1000, 40],
+      ["RESULT_FAIL", "Báo thất bại", "bank-transfer", 2000, 41],
+      ["AFTER", "Thông báo", "after-payment", 5000, 50],
+    ]),
+    edges: edges([["CASHIN_INIT", "NAPAS_INIT"], ["NAPAS_INIT", "BANK_OTP"], ["BANK_OTP", "LEDGER"], ["BANK_OTP", "RESULT_FAIL"], ["LEDGER", "AFTER"], ["RESULT_FAIL", "AFTER"]]),
+    note: "Rẽ nhánh duy nhất ở OTP ngân hàng.",
+  }),
+  fv("CASHOUT", 1, {
+    status: "DRAFT",
+    steps: steps([
+      ["CASHOUT_INIT", "Nhập số tiền", "CashoutScreen", 60000, 10],
+      ["BANK_PAYOUT", "Chuyển về ngân hàng", "bank-cashout", 30000, 20],
+      ["LEDGER", "Ghi sổ", "core", 1000, 30],
+      ["AFTER", "Thông báo", "after-payment", 5000, 40],
+    ]),
+    edges: edges([["CASHOUT_INIT", "BANK_PAYOUT"], ["BANK_PAYOUT", "LEDGER"], ["LEDGER", "AFTER"]]),
+    note: "Bản nháp do team Ngân hàng tạo.",
+  }),
+];
+
+/* ---------------- Runtime: journey + journey_step_event ---------------- */
+
+interface MockJourney extends Journey {
+  events: Omit<StepEvent, "journeyId" | "journeyDt" | "flowCode">[];
+}
+
+const J1 = "0b7e2c4a-5d1f-4c8e-9a31-6f2d8e1b9f21";
+const J2 = "7c41e9d0-3a6b-4e2f-9c15-8d0b2e7fa1b2";
+const J2C = "2e8c47aa-91f3-4b6e-8d20-5a7c0e3b40d1";
+const J3 = "5c1a90d2-7e4b-4f1a-b6c3-2d9e8f10e044";
+const J4 = "9f20c6b1-4d8a-4c37-a1e5-3b7d6e2c8a90";
+const J5 = "3d6e81f4-0c2b-4a9e-b7d1-6e4f2a9c1b75";
+const J6 = "6a93d2e7-58c1-4f0b-9e46-c1b27f8d3a52";
+const J7 = "8e5b2f10-6c3d-4a7e-91b8-0d4c7a2e6f33";
+
+const ev = (
+  stepCode: string,
+  ok: boolean,
+  a: string,
+  b: string,
+  o: Partial<StepEvent> = {},
+): MockJourney["events"][number] => ({ stepCode, status: ok ? "SUCCESS" : "FAILED", startedAt: at(a), endedAt: at(b), ...o });
+
+const MOCK_JOURNEYS: MockJourney[] = [
+  {
+    journeyId: J1, journeyDt: DAY, agentId: "10293847", startedAt: at("10:41:52.100"), flowCode: "PAY_INAPP",
+    events: [
+      ev("BILL_INFO", true, "10:41:52.100", "10:41:52.440", { traceId: "5e0f19c2a811", extra: { customer: "PE0100•••", bill: "Điện 11/2026", amount: "1.250.000đ" } }),
+      ev("CHECKOUT", true, "10:41:58.210", "10:42:00.120", { traceId: "a1b2c3d4e5f6", error: { code: "GIFT.4.TIMEOUT", message: "Gift không phản hồi sau 1,5 giây, đơn tính theo giá gốc", component: "gift" }, extra: { purchaseId: "PO-523E46…", voucher: "AUTO_PICK, không áp được" } }),
+      ev("CONFIRM", true, "10:42:00.500", "10:42:09.800", { traceId: "c7d0e1f2a3b4", extra: { sof: "Ví MoMo" } }),
+      ev("FRAUD_SCORE", true, "10:42:09.820", "10:42:09.900", { traceId: "c8e1f2a3b4c5", nextStep: ["SOF_DEBIT"], extra: { score: "12/100, cho qua", sof: "Ví MoMo" } }),
+      ev("SOF_DEBIT", true, "10:42:09.950", "10:42:10.070", { traceId: "d1e20b7c0c9a", extra: { amount: "1.250.000đ", source: "Ví MoMo" } }),
+      ev("LEDGER", true, "10:42:10.100", "10:42:10.160", { tid: "91530277416", traceId: "e3f4a9d277b0" }),
+    ],
+  },
+  {
+    journeyId: J2, journeyDt: DAY, agentId: "10293847", startedAt: at("10:20:05.000"), flowCode: "PAY_INAPP",
+    events: [
+      ev("BILL_INFO", true, "10:20:05.000", "10:20:05.520", { traceId: "11aa20c3d4e5", extra: { bills: "Điện, Nước, Internet", amount: "1.870.000đ" } }),
+      ev("CHECKOUT", true, "10:20:11.100", "10:20:11.900", { traceId: "22bb31d4e5f6", extra: { purchaseId: "PO-7781C2…" } }),
+      ev("CONFIRM", true, "10:20:12.000", "10:20:19.400", { traceId: "33cc42e5f607", nextStep: ["TTT_DEBIT"], extra: { sof: "Túi Thần Tài" } }),
+      ev("TTT_DEBIT", true, "10:20:19.500", "10:20:20.300", { tid: "148210490017", traceId: "44dd53f60718", extra: { amount: "1.870.000đ" } }),
+      ev("LEDGER", true, "10:20:20.350", "10:20:20.420", { tid: "91530288100", traceId: "55ee64071829" }),
+      ev("BILLER_SETTLE", true, "10:20:20.500", "10:20:21.300", { tid: "91530288101", nextStep: ["RESULT_OK"], traceId: "9b8a77c01f02", extra: { bill: "Điện", amount: "1.250.000đ" } }),
+      ev("BILLER_SETTLE", true, "10:20:21.300", "10:20:22.000", { tid: "91530288102", nextStep: ["RESULT_OK"], traceId: "9b8a77c01f02", extra: { bill: "Internet", amount: "200.000đ" } }),
+      ev("BILLER_SETTLE", false, "10:20:22.000", "10:20:23.100", { tid: "91530288103", nextStep: ["REFUND"], traceId: "9b8a77c01f02", error: { code: "PARTNER_REJECT", message: "Nhà cung cấp nước từ chối: hóa đơn đã thanh toán ở kênh khác", component: "biller-water" }, extra: { bill: "Nước", amount: "420.000đ" } }),
+      ev("REFUND", true, "10:20:23.200", "10:20:24.000", { tid: "91530288199", traceId: "66ff7518293a", extra: { amount: "420.000đ", to: "Túi Thần Tài", parent_tid: "91530288103" } }),
+      ev("RESULT_OK", true, "10:20:24.100", "10:20:24.300", { traceId: "77007629304b", extra: { result: "Thành công 2/3 hóa đơn" } }),
+      ev("AFTER_PAY", true, "10:20:24.400", "10:20:25.000", { traceId: "8811873a415c", extra: { notify: "đã gửi", cashback: "đã kích hoạt" } }),
+    ],
+  },
+  {
+    journeyId: J2C, journeyDt: DAY, agentId: "10293847", startedAt: at("10:20:40.010"), flowCode: "PROMO_CASHBACK", parentJourneyId: J2, parentStepCode: "AFTER_PAY",
+    events: [
+      ev("KINDLE_MATCH", true, "10:20:40.010", "10:20:40.330", { traceId: "a0b1c2d3e4f5", extra: { campaign: "260827_cosmos_…", amount: "640đ" } }),
+      ev("GIFT_SEND", true, "10:20:40.400", "10:20:42.800", { traceId: "b1c2d3e4f5a6", extra: { wait: "2,1s do giới hạn tốc độ vào Core" } }),
+      ev("SOF_CREDIT", false, "10:20:42.900", "10:21:12.900", { traceId: "c2d3e4f5a6b7", error: { code: "-9000", message: "Core không trả lời kịp", component: "core" }, extra: { target: "tvam_root3, túi mới" } }),
+      ev("CORE_CREDIT", true, "10:21:23.000", "10:21:23.900", { tid: "148210494336", traceId: "d3e4f5a6b7c8", extra: { parent_tid: "91530288100" } }),
+      ev("TTT_CREDIT", true, "10:21:24.000", "10:21:24.300", { traceId: "e4f5a6b7c8d9", extra: { amount: "640đ" } }),
+    ],
+  },
+  {
+    journeyId: J3, journeyDt: DAY, agentId: "10293847", startedAt: at("09:15:03.000"), flowCode: "CASHIN",
+    events: [
+      ev("CASHIN_INIT", true, "09:15:03.000", "09:15:03.180", { traceId: "f001a2b3c4d5", extra: { amount: "2.000.000đ", card: "ATM •••• 4521" } }),
+      ev("NAPAS_INIT", true, "09:15:03.200", "09:15:03.610", { traceId: "f112b3c4d5e6", extra: { napasRef: "0915•••42" } }),
+      ev("BANK_OTP", false, "09:15:03.700", "09:15:51.700", { traceId: "f223c4d5e6f7", nextStep: ["RESULT_FAIL"], error: { code: "51", message: "Ngân hàng từ chối: vượt hạn mức giao dịch trong ngày", component: "bank-issuer" } }),
+      ev("RESULT_FAIL", true, "09:15:51.800", "09:15:52.000", { traceId: "f334d5e6f708", extra: { message: "Nạp tiền không thành công" } }),
+      ev("AFTER", true, "09:15:52.100", "09:15:52.190", { traceId: "f445e6f70819" }),
+    ],
+  },
+  {
+    journeyId: J4, journeyDt: DAY, agentId: "10384756", startedAt: at("10:31:12.000"), flowCode: "PAY_QR",
+    events: [
+      ev("QR_SCAN", true, "10:31:12.000", "10:31:14.400", { traceId: "q001a2b3c4d5", extra: { merchant: "Highlands Q1", amount: "59.000đ" } }),
+      ev("CHECKOUT", true, "10:31:14.500", "10:31:15.100", { traceId: "q112b3c4d5e6", extra: { purchaseId: "PO-91A0F3…" } }),
+      ev("CONFIRM", true, "10:31:15.200", "10:31:21.600", { traceId: "q223c4d5e6f7", extra: { sof: "Ngân hàng liên kết VCB" } }),
+      ev("SOF_DEBIT", false, "10:31:21.700", "10:31:22.300", { traceId: "q334d5e6f708", nextStep: ["RESULT_FAIL"], error: { code: "-86002", message: "Nguồn ngân hàng liên kết đang bảo trì", component: "linked-bank" } }),
+      ev("RESULT_FAIL", true, "10:31:22.400", "10:31:22.600", { traceId: "q445e6f70819", extra: { message: "Thanh toán không thành công, tiền chưa bị trừ" } }),
+      ev("AFTER_PAY", true, "10:31:22.700", "10:31:22.900", { traceId: "q556f708192a" }),
+    ],
+  },
+  {
+    journeyId: J5, journeyDt: DAY, agentId: "10471236", startedAt: at("10:43:20.000"), flowCode: "PAY_INAPP",
+    events: [
+      ev("BILL_INFO", true, "10:43:20.000", "10:43:20.300", { traceId: "r001a2b3c4d5", extra: { phone: "10471236", amount: "100.000đ" } }),
+      ev("CHECKOUT", true, "10:43:27.000", "10:43:27.600", { traceId: "r112b3c4d5e6", extra: { purchaseId: "PO-C40B77…" } }),
+      ev("CONFIRM", true, "10:43:27.700", "10:43:59.600", { traceId: "r223c4d5e6f7", extra: { sof: "Ví MoMo" } }),
+    ],
+  },
+  {
+    // Ca thuận lợi: thanh toán hóa đơn internet, đi hết luồng, không lỗi
+    journeyId: J7, journeyDt: DAY, agentId: "10638291", startedAt: at("10:35:08.000"), flowCode: "PAY_INAPP",
+    events: [
+      ev("BILL_INFO", true, "10:35:08.000", "10:35:08.380", { traceId: "t001a2b3c4d5", extra: { bill: "Internet 11/2026", amount: "220.000đ" } }),
+      ev("CHECKOUT", true, "10:35:12.100", "10:35:12.700", { traceId: "t112b3c4d5e6", extra: { purchaseId: "PO-3F8A12…" } }),
+      ev("CONFIRM", true, "10:35:12.800", "10:35:18.900", { traceId: "t223c4d5e6f7", extra: { sof: "Ví MoMo" } }),
+      ev("FRAUD_SCORE", true, "10:35:18.950", "10:35:19.020", { traceId: "t334d5e6f708", nextStep: ["SOF_DEBIT"], extra: { score: "8/100, cho qua" } }),
+      ev("SOF_DEBIT", true, "10:35:19.060", "10:35:19.170", { traceId: "t445e6f70819", extra: { amount: "220.000đ", source: "Ví MoMo" } }),
+      ev("LEDGER", true, "10:35:19.200", "10:35:19.260", { tid: "91530301122", traceId: "t556f708192a" }),
+      ev("BILLER_SETTLE", true, "10:35:19.300", "10:35:20.100", { tid: "91530301123", nextStep: ["RESULT_OK"], traceId: "t667081920ab", extra: { bill: "Internet", amount: "220.000đ" } }),
+      ev("RESULT_OK", true, "10:35:20.200", "10:35:20.350", { traceId: "t778192a3b4c", extra: { result: "Thành công" } }),
+      ev("AFTER_PAY", true, "10:35:20.400", "10:35:20.900", { traceId: "t8892a3b4c5d", extra: { notify: "đã gửi" } }),
+    ],
+  },
+  {
+    journeyId: J6, journeyDt: DAY, agentId: "10562938", startedAt: at("10:43:40.000"), flowCode: "PAY_QR",
+    events: [
+      ev("QR_SCAN", true, "10:43:40.000", "10:43:44.200", { traceId: "s001a2b3c4d5", extra: { merchant: "Circle K Lê Lợi", amount: "45.000đ" } }),
+      ev("CHECKOUT", true, "10:43:44.300", "10:43:44.900", { traceId: "s112b3c4d5e6", extra: { purchaseId: "PO-E21D90…" } }),
+      ev("CONFIRM", true, "10:43:45.000", "10:43:59.000", { traceId: "s223c4d5e6f7", extra: { sof: "Ví MoMo" } }),
+    ],
+  },
+];
+
+export const JOURNEYS: Journey[] = MOCK_JOURNEYS.map(({ events: _e, ...j }) => j);
+export const EVENTS: StepEvent[] = MOCK_JOURNEYS.flatMap((j) =>
+  j.events.map((e) => ({ ...e, journeyId: j.journeyId, journeyDt: j.journeyDt, flowCode: j.flowCode })),
+);
+
+/* ---------------- Trace: lời gọi phụ (get_trace) ---------------- */
+
+const c = (target: string, purpose: string, ok: boolean, msVal: number, error?: string): TraceCall => ({ target, purpose, ok, ms: msVal, error });
+export const TRACES: Record<string, TraceCall[]> = {
+  "5e0f19c2a811": [c("biller-evn", "Truy vấn nợ", true, 280)],
+  a1b2c3d4e5f6: [c("fee", "Phí dịch vụ", true, 22), c("sof", "Gợi ý nguồn tiền", true, 35), c("gift", "Tự chọn voucher", false, 1500, "Timeout"), c("risk", "Chống gian lận", true, 48), c("sof", "Cấp TID đặt trước", true, 30)],
+  c7d0e1f2a3b4: [c("auth", "Kiểm PIN", true, 40)],
+  c8e1f2a3b4c5: [c("risk-model", "Chấm điểm giao dịch", true, 62)],
+  d1e20b7c0c9a: [c("wallet-balance", "Kiểm số dư", true, 18)],
+  "9b8a77c01f02": [c("biller-evn", "Gạch nợ hóa đơn điện", true, 760), c("biller-inet", "Gạch nợ hóa đơn internet", true, 640), c("biller-water", "Gạch nợ hóa đơn nước", false, 1100, "Từ chối")],
+  b1c2d3e4f5a6: [c("rate-limiter", "Giới hạn tốc độ vào Core", true, 2100)],
+  c2d3e4f5a6b7: [c("compass", "Xác định túi cũ hay mới", true, 18), c("core", "Chuyển lệnh", false, 30000, "Timeout")],
+  f112b3c4d5e6: [c("napas", "Khởi tạo giao dịch", true, 380)],
+  f223c4d5e6f7: [c("napas", "Chờ kết quả OTP", true, 47800), c("bank-issuer", "Xác thực giao dịch", false, 210, "Từ chối · 51")],
+  q334d5e6f708: [c("linked-bank", "Trừ tiền tài khoản liên kết", false, 520, "-86002 bảo trì")],
+  r223c4d5e6f7: [c("auth", "Kiểm PIN", true, 36)],
+};
+
+/* ---------------- Agent: kết luận mẫu ---------------- */
+
+export interface MockAgent {
+  verdict: string;
+  side: "customer" | "system" | "partner" | "none";
+  moneyState: string;
+  summary: string;
+  similar?: { count: number; windowMin: number; stepTitle: string; component: string };
+  evidence: { stepCode: string; ref: string }[];
+  actions: { label: string; to?: string; draft: string; primary?: boolean }[];
+}
+
+export const AGENT: Record<string, MockAgent> = {
+  [J7]: {
+    verdict: "Giao dịch thành công, không có bước nào lỗi",
+    side: "none",
+    moneyState: "Đã trừ 220.000đ khỏi Ví MoMo, hóa đơn đã gạch nợ",
+    summary: "Đi hết 9 bước trong 12,9 giây, mọi bước đều trong SLA. Hóa đơn internet đã gạch nợ lúc 10:35:20 (TID 91530301123), khách đã nhận thông báo.",
+    evidence: [],
+    actions: [
+      { label: "Trả lời CSKH", primary: true, draft: "Hóa đơn internet 220.000đ của anh/chị đã thanh toán thành công lúc 10:35 ngày 25/11, mã giao dịch 91530301123. Nhà cung cấp đã ghi nhận, anh/chị không cần thao tác thêm." },
+    ],
+  },
+  [J1]: {
+    verdict: "Kẹt ở Gạch nợ, nhiều khả năng sự cố phía EVN HCM",
+    side: "partner",
+    moneyState: "Đã trừ 1.250.000đ khỏi Ví MoMo",
+    summary: "Tiền đã trừ lúc 10:42:10 (TID 91530277416). Gạch nợ chưa có event, đã quá SLA 30 giây. Không hoàn tay: Payment Core xử lý pending theo quy trình. Khách mất giảm giá là chuyện riêng của Gift ở Checkout.",
+    similar: { count: 23, windowMin: 15, stepTitle: "Gạch nợ", component: "biller-evn" },
+    evidence: [{ stepCode: "LEDGER", ref: "TID 91530277416" }, { stepCode: "BILLER_SETTLE", ref: "không có event sau 10:42:10" }, { stepCode: "CHECKOUT", ref: "trace a1b2c3d4e5f6" }],
+    actions: [
+      { label: "Báo Billpay", to: "#billpay-oncall", primary: true, draft: "[Ariadne] PAY_INAPP v4 kẹt ở Gạch nợ (BILLER_SETTLE), quá SLA 30s. TID 91530277416, journey 0b7e2c4a…9f21. 23 ca cùng bước, cùng EVN HCM trong 15 phút: nghi sự cố đối tác." },
+      { label: "Trả lời CSKH", draft: "Giao dịch đã trừ tiền và đang được xử lý với nhà cung cấp điện. Kết quả sẽ có trong tối đa 24 giờ, nếu không thành công tiền sẽ tự hoàn về ví. Anh/chị không cần thao tác thêm." },
+      { label: "Báo Gift", to: "#gift-oncall", draft: "[Ariadne] Checkout PAY_INAPP: Gift timeout 1,5s (GIFT.4.TIMEOUT), đơn tính giá gốc. Trace a1b2c3d4e5f6, journey 0b7e2c4a…9f21." },
+    ],
+  },
+  [J2]: {
+    verdict: "Xong 2/3 hóa đơn, hóa đơn nước đã hoàn tiền",
+    side: "partner",
+    moneyState: "420.000đ đã hoàn về Túi Thần Tài",
+    summary: "Điện và Internet đã gạch nợ. Hóa đơn nước (TID 91530288103) bị nhà cung cấp từ chối vì đã thanh toán ở kênh khác; tiền đã hoàn lúc 10:20:24. Cashback chạy thành hành trình con và đã vào túi. Không cần xử lý thêm.",
+    evidence: [{ stepCode: "BILLER_SETTLE", ref: "TID 91530288103 FAILED" }, { stepCode: "REFUND", ref: "TID 91530288199" }],
+    actions: [
+      { label: "Trả lời CSKH", primary: true, draft: "Hóa đơn nước của anh/chị đã được thanh toán ở kênh khác nên nhà cung cấp từ chối. MoMo đã hoàn 420.000đ về Túi Thần Tài lúc 10:20. Hai hóa đơn còn lại đã thanh toán thành công." },
+    ],
+  },
+  [J2C]: {
+    verdict: "Cashback đã vào túi, không trả bù",
+    side: "none",
+    moneyState: "640đ đã vào Túi Thần Tài",
+    summary: "SOF báo -9000 vì Core trả lời chậm, nhưng Core vẫn ghi lệnh sau đó (TID 148210494336). Nếu ca này nằm trong danh sách trả bù, cần gỡ ra để tránh trả hai lần.",
+    evidence: [{ stepCode: "SOF_CREDIT", ref: "-9000 · trace c2d3e4f5a6b7" }, { stepCode: "CORE_CREDIT", ref: "TID 148210494336" }],
+    actions: [
+      { label: "Trả lời CSKH", primary: true, draft: "Cashback 640đ đã được cộng vào Túi Thần Tài của anh/chị lúc 10:21. Anh/chị kiểm tra lại lịch sử Túi Thần Tài giúp em." },
+      { label: "Ghi chú SOF", to: "#sof-oncall", draft: "[Ariadne] PROMO_CASHBACK: SOF_CREDIT trả -9000 nhưng CORE_CREDIT có TID 148210494336 sau 41s. Không trả bù journey 2e8c47aa…40d1." },
+    ],
+  },
+  [J3]: {
+    verdict: "Lỗi phía tài khoản của khách",
+    side: "customer",
+    moneyState: "Tiền chưa rời ngân hàng",
+    summary: "Ngân hàng phát hành từ chối vì thẻ vượt hạn mức trong ngày (mã 51). Không cần chuyển dev. Hướng dẫn khách thử lại sau 0 giờ hoặc liên hệ ngân hàng nâng hạn mức.",
+    evidence: [{ stepCode: "BANK_OTP", ref: "mã 51 · bank-issuer" }],
+    actions: [
+      { label: "Trả lời CSKH", primary: true, draft: "Ngân hàng của anh/chị đã từ chối giao dịch vì thẻ vượt hạn mức trong ngày. Tiền chưa bị trừ. Anh/chị thử lại sau 0 giờ hoặc liên hệ ngân hàng để nâng hạn mức." },
+    ],
+  },
+  [J4]: {
+    verdict: "Nguồn ngân hàng liên kết đang bảo trì",
+    side: "partner",
+    moneyState: "Tiền chưa bị trừ",
+    summary: "SOF trả -86002: ngân hàng liên kết đang bảo trì. Không phải lỗi MoMo. Gợi ý khách chọn Ví MoMo hoặc nguồn khác.",
+    evidence: [{ stepCode: "SOF_DEBIT", ref: "-86002 · linked-bank" }],
+    actions: [
+      { label: "Trả lời CSKH", primary: true, draft: "Ngân hàng liên kết của anh/chị đang bảo trì nên giao dịch chưa thực hiện được, tiền chưa bị trừ. Anh/chị chọn Ví MoMo hoặc nguồn tiền khác để thanh toán giúp em." },
+    ],
+  },
+  [J5]: {
+    verdict: "Đang chạy, còn trong SLA",
+    side: "none",
+    moneyState: "Chưa trừ tiền",
+    summary: "Khách vừa xác nhận lúc 10:43:59, giao dịch đang ở Chấm gian lận, còn trong SLA 800ms. Chưa trừ tiền, chưa cần làm gì.",
+    evidence: [{ stepCode: "CONFIRM", ref: "xong 10:43:59" }],
+    actions: [],
+  },
+  [J6]: {
+    verdict: "Đang chạy, chưa rõ đi theo v1 hay v2",
+    side: "none",
+    moneyState: "Chưa trừ tiền",
+    summary: "QR đang chuyển từ v1 sang v2 (96% giao dịch đã theo v2). Ca này vừa xác nhận lúc 10:43:59, chưa có bước kế tiếp nên chưa biết đi qua Chấm gian lận (v2) hay thẳng tới Trừ nguồn tiền (v1). Theo v1 vẫn còn trong hạn, nên chưa báo kẹt.",
+    evidence: [{ stepCode: "CONFIRM", ref: "xong 10:43:59" }],
+    actions: [],
+  },
+};
+
+/* ---------------- Đang chuyển version ---------------- */
+
+/**
+ * Kết quả câu SQL trên journey_step_event: trong 30 phút qua, các hành trình đã đi qua chỗ hai version khác nhau,
+ * bao nhiêu % đi theo bản mới. firstSeen = giờ bắt đầu sớm nhất của hành trình chỉ khớp bản mới (thành active_from khi publish).
+ */
+export const SWITCHES: (FlowSwitch & { flowCode: string; firstSeen: string })[] = [
+  { flowCode: "PAY_INAPP", fromVersion: 3, toVersion: 4, pct: 97, journeys: 1840, windowMin: 30, firstSeen: at("10:20:31") },
+  // v5 còn là bản nháp; Billpay vừa bắt đầu deploy nên khi publish sẽ thấy đang chuyển 8%
+  { flowCode: "PAY_INAPP", fromVersion: 4, toVersion: 5, pct: 8, journeys: 1790, windowMin: 30, firstSeen: at("10:43:50") },
+  { flowCode: "PAY_QR", fromVersion: 1, toVersion: 2, pct: 96, journeys: 1250, windowMin: 30, firstSeen: at("10:05:12") },
+];
