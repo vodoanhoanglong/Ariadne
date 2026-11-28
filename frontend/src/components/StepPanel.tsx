@@ -274,43 +274,73 @@ function RunsTable({ events }: { events: StepEvent[] }) {
   );
 }
 
-/** Lỗi của các lần chạy hỏng, cùng kiểu dòng với bước chạy một lần; "Lần N" nối về dòng trong bảng */
+/**
+ * Lỗi của bước chạy nhiều lần. Gộp các lần cùng lỗi (cùng mã, nội dung, bên gây lỗi, cùng là lỗi chính hay lỗi phụ)
+ * thành một khối: mã lỗi, nội dung, lỗi của ai, gặp ở lần nào. N lần cùng một lỗi chỉ hiện một khối, không lặp N dòng.
+ * Số lần trong khối nối về cột "Lần" của bảng phía trên.
+ */
 function RunErrors({ events }: { events: StepEvent[] }) {
-  const { comp, teamOfComp } = useCatalog();
-  const bad = events.map((e, i) => ({ e, n: i + 1 })).filter((x) => x.e.error);
-  if (!bad.length) return null;
+  const groups: { e: StepEvent; runs: number[] }[] = [];
+  const byKey = new Map<string, { e: StepEvent; runs: number[] }>();
+  events.forEach((e, i) => {
+    if (!e.error) return;
+    const key = [e.status === "SUCCESS", e.error.code, e.error.component ?? "", e.error.message].join("|");
+    const g = byKey.get(key);
+    if (g) g.runs.push(i + 1);
+    else {
+      const ng = { e, runs: [i + 1] };
+      byKey.set(key, ng);
+      groups.push(ng);
+    }
+  });
+  if (!groups.length) return null;
+  const nBad = groups.reduce((s, g) => s + g.runs.length, 0);
   return (
-    <>
-      <div>
-        <dt>Nội dung lỗi</dt>
-        <dd>
-          {bad.map(({ e, n }) => (
-            <span key={n} className="sd-ref-line">
-              <span className="sd-ref">Lần {n}</span>
-              {e.error!.message}
+    <div className="sd-wide">
+      <dt>
+        {groups.length > 1
+          ? `${groups.length} loại lỗi, gặp ở ${nBad}/${events.length} lần`
+          : `Lỗi, gặp ở ${nBad}/${events.length} lần`}
+      </dt>
+      <dd>
+        <div className="sd-errs">
+          {groups.map((g) => (
+            <ErrGroup key={g.runs[0]} e={g.e} runs={g.runs} />
+          ))}
+        </div>
+      </dd>
+    </div>
+  );
+}
+
+function ErrGroup({ e, runs }: { e: StepEvent; runs: number[] }) {
+  const { comp, teamOfComp } = useCatalog();
+  const err = e.error!;
+  const soft = e.status === "SUCCESS";
+  const c = err.component;
+  const t = c ? teamOfComp(c) : undefined;
+  return (
+    <div className={`sd-err${soft ? " soft" : ""}`}>
+      <div className="sd-err-head">
+        <code className={`code-tag err-code${soft ? " soft" : ""}`}>{err.code}</code>
+        {soft ? <span className="sd-err-kind">Lỗi phụ, lần đó vẫn xong</span> : null}
+        <span className="sd-err-runs">
+          {runs.length > 1 ? <b className="num">{runs.length} lần</b> : null}
+          {runs.map((n) => (
+            <span key={n} className="sd-ref">
+              Lần {n}
             </span>
           ))}
-        </dd>
+        </span>
       </div>
-      {bad.some((x) => x.e.error!.component) ? (
-        <div>
-          <dt>Lỗi của</dt>
-          <dd>
-            {bad.map(({ e, n }) => {
-              const c = e.error!.component;
-              if (!c) return null;
-              const t = teamOfComp(c);
-              return (
-                <span key={n} className="sd-ref-line">
-                  <span className="sd-ref">Lần {n}</span>
-                  {t ? <a href={`#/catalog?tab=teams&team=${t.teamCode}`}>Team {t.name}</a> : <span>{comp(c)?.external ?? comp(c)?.name ?? c}</span>}
-                </span>
-              );
-            })}
-          </dd>
+      <p className="sd-err-msg">{err.message}</p>
+      {c ? (
+        <div className="sd-err-owner">
+          <span>Lỗi của</span>
+          {t ? <a href={`#/catalog?tab=teams&team=${t.teamCode}`}>Team {t.name}</a> : <b>{comp(c)?.external ?? comp(c)?.name ?? c}</b>}
         </div>
       ) : null}
-    </>
+    </div>
   );
 }
 

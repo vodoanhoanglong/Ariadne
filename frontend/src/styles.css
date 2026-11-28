@@ -987,6 +987,18 @@ button.gauge-row:hover { background: var(--surface); }
 .sd-runs .sd-state { font-size: 12.5px; }
 .sd-ref-line { display: flex; align-items: baseline; gap: 8px; }
 .sd-ref-line a { color: var(--ink); font-weight: 600; text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 3px; }
+/* Lỗi của bước chạy nhiều lần: mỗi loại lỗi một khối, gộp các lần trùng lỗi */
+.sd-errs { display: grid; gap: 8px; width: 100%; }
+.sd-err { --c: var(--risk); --cs: var(--risk-soft); display: grid; gap: 6px; padding: 10px 12px; border: 1px solid color-mix(in srgb, var(--c) 30%, var(--line)); border-left: 3px solid var(--c); border-radius: 9px; background: color-mix(in srgb, var(--cs) 45%, var(--bg)); }
+.sd-err.soft { --c: var(--warn); --cs: var(--warn-soft); }
+.sd-err-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+.sd-err-kind { font-size: 12px; color: var(--warn); font-weight: 600; }
+.sd-err-runs { margin-left: auto; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; font-size: 12px; }
+.sd-err-runs > b { color: var(--c); margin-right: 2px; }
+.sd-err-msg { margin: 0; font-size: 13.5px; line-height: 1.45; color: var(--ink); }
+.sd-err-owner { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; font-size: 13px; }
+.sd-err-owner > span { color: var(--muted); font-size: 12.5px; }
+.sd-err-owner a { color: var(--ink); font-weight: 600; text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 3px; }
 .sd-ref { flex: none; font-size: 11px; font-weight: 600; color: var(--muted); background: var(--surface); border: 1px solid var(--line); border-radius: 5px; padding: 0 6px; }
 .sd-kid { display: inline-flex; align-items: center; gap: 8px; font: inherit; font-size: 13.5px; font-weight: 600; color: var(--ink); background: none; border: 0; padding: 0; cursor: pointer; text-align: left; }
 .sd-kid > svg:first-child { color: var(--accent); }
