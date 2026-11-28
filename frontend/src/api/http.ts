@@ -29,7 +29,6 @@ export const httpApi: AriadneApi = {
   getTrace: (traceId) => call(`/api/traces/${enc(traceId)}`),
   getAgentSummary: (id) => call(`/api/journeys/${enc(id)}/agent`),
   publishFlow: (code, ver) => call(`/api/flows/${enc(code)}/versions/${ver}/publish`, { method: "POST" }),
-  retireFlow: (code, ver) => call(`/api/flows/${enc(code)}/versions/${ver}/retire`, { method: "POST" }),
   updateTeam: (code, patch) => call(`/api/teams/${enc(code)}`, { method: "PATCH", body: JSON.stringify(patch) }),
   setComponentActive: (code, active) =>
     call(`/api/components/${enc(code)}`, { method: "PATCH", body: JSON.stringify({ active }) }),

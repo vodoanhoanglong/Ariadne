@@ -14,6 +14,14 @@ export const fmtTime = (v: string | number) => tf.format(toMs(v));
 export const fmtHM = (v: string | number) => fmtTime(v).slice(0, 5);
 export const fmtDay = (v: string | number) => df.format(toMs(v));
 
+/** Số gọn cho chip trên sơ đồ: dưới 1 giây là ms, còn lại là giây nguyên, không số thập phân (2s, 110s); từ 10 phút là phút (12m) */
+export function fmtChip(msVal: number): string {
+  const sec = msVal / 1000;
+  if (sec < 1) return `${Math.round(msVal)}ms`;
+  if (sec < 600) return `${Math.round(sec)}s`;
+  return `${Math.round(sec / 60)}m`;
+}
+
 /** 340ms · 1,9s · 1m 8s */
 export function fmtDur(msVal: number): string {
   const sec = msVal / 1000;
@@ -26,10 +34,10 @@ export function fmtDur(msVal: number): string {
 }
 
 export const STEP_LABEL: Record<StepStatus, string> = {
-  ok: "Xong",
+  ok: "Thành công",
   partial: "Xong một phần",
   fail: "Lỗi",
-  late: "Quá SLA",
+  late: "Đang kẹt",
   run: "Đang chạy",
   skip: "Không đi qua",
 };
@@ -37,7 +45,7 @@ export const STEP_LABEL: Record<StepStatus, string> = {
 export const OVERALL_LABEL: Record<Exclude<StepStatus, "skip">, string> = {
   ok: "Thành công",
   partial: "Xong một phần",
-  fail: "Có bước lỗi",
+  fail: "Lỗi",
   late: "Đang kẹt",
   run: "Đang chạy",
 };

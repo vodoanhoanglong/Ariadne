@@ -1,7 +1,7 @@
 /*
  * Catalog: ba mục con chọn từ menu trái (hoặc tab trên mobile): Luồng, Service, Team.
- * Luồng: mỗi dòng cho biết bản đang chạy và (nếu đang chuyển) thanh % gọn.
- * Mở ra: bảng các bản với trạng thái và khoảng hiệu lực từ → đến. Bấm một bản để sang bản đồ.
+ * Luồng: mỗi dòng cho biết bản đang chạy (mỗi luồng chỉ một bản chạy).
+ * Mở ra: bảng các bản với trạng thái và khoảng hiệu lực từ → đến (bản nháp để trống). Bấm một bản để sang bản đồ.
  */
 import { useEffect, useState } from "react";
 import { api } from "../api/client";
@@ -71,14 +71,10 @@ function FlowsTab({ openFlow }: { openFlow?: string }) {
   );
 }
 
-/** Đang chuyển: bản cũ và bản mới cùng đang chạy */
-const liveSwitch = (f: FlowSummary) =>
-  f.switching && f.versions.find((v) => v.version === f.switching!.toVersion)?.status === "PUBLISHED" ? f.switching : undefined;
-
 function FlowRow({ flow, open, onToggle }: { flow: FlowSummary; open: boolean; onToggle: () => void }) {
   const { team } = useCatalog();
+  // Mỗi luồng chỉ có một bản đang chạy
   const live = flow.versions.filter((v) => v.status === "PUBLISHED").at(-1);
-  const sw = liveSwitch(flow);
   return (
     <div className={`flist-item${open ? " is-open" : ""}`}>
       <button type="button" className="flist-row" onClick={onToggle} aria-expanded={open}>
@@ -87,28 +83,14 @@ function FlowRow({ flow, open, onToggle }: { flow: FlowSummary; open: boolean; o
           <span className="mono muted small">{flow.flowCode}</span>
         </span>
         <span className="fl-ver">
-          {sw ? (
-            <>
-              <span className="v-old">v{sw.fromVersion}</span>
-              <Icon name="next" size={13} />
-              <span>v{sw.toVersion}</span>
-            </>
-          ) : live ? (
+          {live ? (
             <span>v{live.version}</span>
           ) : (
             <span className="muted">—</span>
           )}
         </span>
         <span className="fl-state">
-          {sw ? (
-            <span className="st-switch" title={`${sw.pct}% giao dịch ${sw.windowMin} phút qua đã đi theo v${sw.toVersion}`}>
-              <span className="st-switch-lbl">Đang chuyển</span>
-              <span className="st-switch-track" role="progressbar" aria-valuenow={sw.pct} aria-valuemin={0} aria-valuemax={100}>
-                <i style={{ width: `${Math.max(sw.pct, 2)}%` }} />
-              </span>
-              <b className="num">{sw.pct}%</b>
-            </span>
-          ) : live ? (
+          {live ? (
             <FlowStatusTag status="PUBLISHED" />
           ) : (
             <span className="muted small">Chưa chạy</span>
@@ -125,7 +107,6 @@ function FlowRow({ flow, open, onToggle }: { flow: FlowSummary; open: boolean; o
 }
 
 function VersionTable({ flow }: { flow: FlowSummary }) {
-  const sw = liveSwitch(flow);
   const rows = [...flow.versions].reverse();
   return (
     <div className="vtable">
@@ -137,20 +118,28 @@ function VersionTable({ flow }: { flow: FlowSummary }) {
         <span />
       </div>
       {rows.map((v) => {
-        const outgoing = sw?.fromVersion === v.version && v.status === "PUBLISHED";
         return (
           <div key={v.version} className={`vrow f-${v.status}`}>
             <a className="vrow-link" href={flowHref(flow.flowCode, v.version)} title={`Xem bản đồ v${v.version}`}>
               <span className="vrow-ver">v{v.version}</span>
               <span>
-                <FlowStatusTag status={v.status} label={outgoing ? "Đang thay dần" : undefined} />
+                <FlowStatusTag status={v.status} />
               </span>
-              <span className="num">{v.status === "DRAFT" ? "—" : v.activeFrom ? when(v.activeFrom) : "chờ giao dịch đầu"}</span>
-              <span className="num">{v.status === "DRAFT" ? "—" : v.activeTo ? when(v.activeTo) : "nay"}</span>
+              {/* Bản nháp chưa có hiệu lực: để trống, không hiện "— → —" */}
+              {v.status === "DRAFT" ? (
+                <>
+                  <span className="vrow-none" />
+                  <span className="vrow-none" />
+                </>
+              ) : (
+                <>
+                  <span className="num">{v.activeFrom ? when(v.activeFrom) : "chờ giao dịch đầu"}</span>
+                  <span className="num">{v.activeTo ? when(v.activeTo) : "nay"}</span>
+                </>
+              )}
             </a>
             <span className="vrow-act">
               {v.status === "DRAFT" ? <PublishAction flow={flow} version={v.version} /> : null}
-              {outgoing ? <RetireAction flow={flow} version={v.version} /> : null}
               <Icon name="next" size={14} />
             </span>
           </div>
@@ -160,7 +149,10 @@ function VersionTable({ flow }: { flow: FlowSummary }) {
   );
 }
 
-/** Publish lúc nào cũng được: catalog khai báo trước, các team bắn event sau */
+/**
+ * Publish bản nháp: giao dịch bắt đầu từ lúc này xem theo bản mới, bản đang chạy tự ngừng.
+ * Thêm bước: publish sau khi deploy xong. Bỏ bước: publish trước khi deploy. Chỉ sửa: lúc nào cũng được.
+ */
 function PublishAction({ flow, version }: { flow: FlowSummary; version: number }) {
   const { refresh } = useCatalog();
   const toast = useToast();
@@ -170,11 +162,12 @@ function PublishAction({ flow, version }: { flow: FlowSummary; version: number }
       type="button"
       className="btn primary small"
       disabled={busy}
+      title="Thêm bước: publish sau khi deploy xong. Bỏ bước: publish trước khi deploy. Chỉ sửa: lúc nào cũng được."
       onClick={async () => {
         setBusy(true);
         try {
           await api.publishFlow(flow.flowCode, version);
-          toast(`Đã publish ${flow.flowCode} v${version}`);
+          toast(`Đã publish ${flow.flowCode} v${version}. Giao dịch bắt đầu từ bây giờ xem theo v${version}`);
           refresh();
         } catch (e) {
           toast(e instanceof Error ? e.message : String(e));
@@ -184,34 +177,6 @@ function PublishAction({ flow, version }: { flow: FlowSummary; version: number }
       }}
     >
       Publish
-    </button>
-  );
-}
-
-function RetireAction({ flow, version }: { flow: FlowSummary; version: number }) {
-  const { refresh } = useCatalog();
-  const toast = useToast();
-  const [busy, setBusy] = useState(false);
-  return (
-    <button
-      type="button"
-      className="btn ghost small"
-      disabled={busy}
-      title="Giao dịch bắt đầu sau lúc này chỉ so với bản mới"
-      onClick={async () => {
-        setBusy(true);
-        try {
-          await api.retireFlow(flow.flowCode, version);
-          toast(`Đã ngừng ${flow.flowCode} v${version}`);
-          refresh();
-        } catch (e) {
-          toast(e instanceof Error ? e.message : String(e));
-        } finally {
-          setBusy(false);
-        }
-      }}
-    >
-      Ngừng v{version}
     </button>
   );
 }

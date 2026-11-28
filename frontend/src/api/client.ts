@@ -33,10 +33,8 @@ export interface AriadneApi {
   getTrace(traceId: string): Promise<TraceCall[]>;
   /** GET /api/journeys/:id/agent → tóm tắt, phân loại, bản nháp tin nhắn */
   getAgentSummary(journeyId: string): Promise<AgentSummary>;
-  /** POST /api/flows/:code/versions/:ver/publish */
+  /** POST /api/flows/:code/versions/:ver/publish → bản nháp thành bản đang chạy (active_from = bây giờ); bản đang chạy cũ tự ngừng (active_to = bây giờ) */
   publishFlow(flowCode: string, version: number): Promise<FlowSummary>;
-  /** POST /api/flows/:code/versions/:ver/retire → ngừng bản cũ: điền active_to = bây giờ, status RETIRED */
-  retireFlow(flowCode: string, version: number): Promise<FlowSummary>;
   /** PATCH /api/teams/:code */
   updateTeam(teamCode: string, patch: Partial<Pick<Team, "contactChannel" | "contactUrl" | "picDefault">>): Promise<Team>;
   /** Chỉ dùng cho demo: giả lập một component bật SDK */

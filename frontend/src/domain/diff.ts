@@ -8,7 +8,8 @@ import type { FlowStep, FlowVersion } from "../types";
 export interface StepChange {
   stepCode: string;
   title: string;
-  fields: { field: "title" | "component" | "sla"; from: string; to: string }[];
+  /** fromMs / toMs chỉ có khi field = "sla", để hiện mức tăng giảm */
+  fields: { field: "title" | "component" | "sla"; from: string; to: string; fromMs?: number; toMs?: number }[];
 }
 
 export interface FlowDiff {
@@ -34,7 +35,7 @@ export function diffFlow(prev: FlowVersion, next: FlowVersion): FlowDiff {
     const fields: StepChange["fields"] = [];
     if (o.title !== s.title) fields.push({ field: "title", from: o.title, to: s.title });
     if (o.componentCode !== s.componentCode) fields.push({ field: "component", from: o.componentCode, to: s.componentCode });
-    if (o.slaMs !== s.slaMs) fields.push({ field: "sla", from: fmtSla(o.slaMs), to: fmtSla(s.slaMs) });
+    if (o.slaMs !== s.slaMs) fields.push({ field: "sla", from: fmtSla(o.slaMs), to: fmtSla(s.slaMs), fromMs: o.slaMs, toMs: s.slaMs });
     if (fields.length) changedSteps.push({ stepCode: s.stepCode, title: s.title, fields });
   });
   const key = (a: string, b: string) => `${a}>${b}`;

@@ -23,6 +23,7 @@ const EXAMPLES: { m: SearchMode; v: string; text: string }[] = [
   { m: "tid", v: "91530288103", text: "Hóa đơn nước bị từ chối" },
   { m: "agent", v: "10384756", text: "Thanh toán QR, ngân hàng bảo trì" },
   { m: "agent", v: "10471236", text: "Giao dịch đang chạy" },
+  { m: "agent", v: "10562938", text: "Chờ nhà cung cấp rồi thành công" },
 ];
 
 export const DEFAULT_QUERY: SearchQuery = { mode: "agent", value: "", from: "2026-11-24", to: "2026-11-25" };

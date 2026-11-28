@@ -1,47 +1,27 @@
 /*
- * Suy ra version của một hành trình lúc xem. Event không mang version.
+ * Version của một hành trình: chỉ theo thời gian, không đoán từ event.
  *
- *  1. Ứng viên: các version đã publish mà cửa sổ [active_from, active_to] chứa giờ bắt đầu hành trình.
- *     Bình thường chỉ có một. Đang chuyển version thì có hai.
- *  2. Có hai ứng viên: giữ bản mà event của hành trình khớp (fits). Có event của bước chỉ bản mới có,
- *     hoặc đã đi qua đường chỉ bản cũ có, là biết ngay.
- *  3. Khớp cả hai: hành trình đang dừng đúng chỗ hai bản khác nhau. Hiển thị theo bản mới,
- *     nêu các bước có thể đến tiếp theo, và chỉ báo quá SLA khi quá ở mọi bản.
+ *  Mỗi version có khoảng hiệu lực [activeFrom, activeTo):
+ *   - activeFrom = giờ publish bản đó,
+ *   - activeTo   = giờ publish bản kế tiếp (hệ thống tự điền khi publish bản mới; trống = đang chạy).
+ *  Hành trình thuộc version có khoảng hiệu lực chứa giờ bắt đầu của nó (giờ event của bước đầu).
+ *  Bắt đầu đúng mốc publish thì tính cho bản mới. Hành trình đang chạy dở lúc publish vẫn ở bản cũ tới khi xong.
  *
- * active_from của version mới = giờ bắt đầu sớm nhất của các hành trình chỉ khớp bản đó. Vì tính từ event,
- * service deploy trước hay team publish trước đều cho cùng kết quả.
+ *  Quy tắc publish để khoảng giao thoa ngắn nhất (team tự tuân, xem README › Version của hành trình):
+ *   - Sửa (SLA, tên, mô tả, team, service): publish lúc nào cũng được, các bước không đổi nên đọc event không lệch.
+ *   - Thêm bước: publish SAU khi các service đã deploy xong.
+ *   - Bỏ bước: publish TRƯỚC khi deploy.
+ *  Trong lúc đang deploy, hành trình rơi vào khoảng giao thoa có thể có event của bước không thuộc version của nó;
+ *  bước đó không được vẽ (event vẫn lưu đủ, tra bảng event hoặc log service khi cần đối chiếu).
  */
 import type { Component, FlowVersion, Journey, JourneyEval, StepEvent, VersionMatch } from "../types";
-import { evaluate, initStepOf, ms, outEdges, verdict } from "./evaluate";
+import { evaluate, ms } from "./evaluate";
 
-/**
- * Event của hành trình có khớp version này không:
- *  - mọi bước có event đều có trong version,
- *  - mỗi bước có event (trừ bước đầu) có ít nhất một bước đứng trước cũng có event,
- *  - nextStep chỉ trỏ vào cạnh có trong version,
- *  - bước rẽ nhánh (từ hai cạnh ra) đã SUCCESS thì phải có nextStep.
- */
-export function fits(flow: FlowVersion, events: StepEvent[]): boolean {
-  const known = new Set(flow.steps.map((s) => s.stepCode));
-  const seen = new Set(events.map((e) => e.stepCode));
-  if ([...seen].some((c) => !known.has(c))) return false;
-  const init = initStepOf(flow);
-  const preds: Record<string, string[]> = {};
-  flow.edges.forEach((e) => (preds[e.toStep] ||= []).push(e.fromStep));
-  if ([...seen].some((c) => c !== init && !(preds[c] ?? []).some((p) => seen.has(p)))) return false;
-  const out = outEdges(flow);
-  return events.every((e) => {
-    const outs = out[e.stepCode] ?? [];
-    if (e.nextStep?.length) return e.nextStep.every((n) => outs.includes(n));
-    return !(e.status === "SUCCESS" && outs.length > 1);
-  });
-}
-
-/** Các version đang hiệu lực vào thời điểm t, mới nhất trước */
-export function candidatesAt(versions: FlowVersion[], t: number): FlowVersion[] {
-  return versions
-    .filter((v) => v.status !== "DRAFT" && v.activeFrom && ms(v.activeFrom) <= t && (!v.activeTo || t <= ms(v.activeTo)))
-    .sort((a, b) => b.version - a.version);
+/** Version có hiệu lực vào thời điểm t. Trước bản đầu tiên thì lấy bản đầu tiên */
+export function versionAt(versions: FlowVersion[], t: number): FlowVersion {
+  const published = versions.filter((v) => v.status !== "DRAFT" && v.activeFrom).sort((a, b) => ms(a.activeFrom!) - ms(b.activeFrom!));
+  const hit = published.find((v) => ms(v.activeFrom!) <= t && (!v.activeTo || t < ms(v.activeTo)));
+  return hit ?? published[0] ?? [...versions].sort((a, b) => a.version - b.version)[0];
 }
 
 export interface Resolved {
@@ -57,39 +37,6 @@ export function resolveJourney(
   now: number,
   components: Record<string, Component>,
 ): Resolved {
-  const t = ms(journey.startedAt);
-  const published = versions.filter((v) => v.status !== "DRAFT").sort((a, b) => b.version - a.version);
-  const cands = candidatesAt(versions, t);
-  const one = (flow: FlowVersion, kind: VersionMatch["kind"]): Resolved => ({
-    flow,
-    match: { kind, version: flow.version },
-    eval: evaluate(journey, flow, events, now, components),
-  });
-
-  if (cands.length <= 1) return one(cands[0] ?? published.find((v) => v.activeFrom && ms(v.activeFrom) <= t) ?? published[0], "single");
-
-  const fit = cands.filter((v) => fits(v, events));
-  if (fit.length === 0) return one(cands[0], "mismatch");
-  if (fit.length === 1) return one(fit[0], "evidence");
-
-  // Khớp nhiều bản: hiển thị theo bản mới nhất, nhưng chỉ báo quá SLA khi quá ở mọi bản
-  const evs = fit.map((f) => ({ f, e: evaluate(journey, f, events, now, components) }));
-  const primary = evs[0];
-  const waitingOf = (f: FlowVersion, e: JourneyEval) =>
-    Object.values(e.steps)
-      .filter((s) => s.status === "run" || s.status === "late")
-      .map((s) => ({ stepCode: s.stepCode, title: f.steps.find((x) => x.stepCode === s.stepCode)?.title ?? s.stepCode }));
-  const lateEverywhere = evs.every(({ e }) => Object.values(e.steps).some((s) => s.status === "late"));
-  let ev = primary.e;
-  if (!lateEverywhere) {
-    const steps = Object.fromEntries(
-      Object.entries(ev.steps).map(([k, s]) => [k, s.status === "late" ? { ...s, status: "run" as const } : s]),
-    );
-    ev = { ...ev, steps, ...verdict(primary.f, steps, components) };
-  }
-  return {
-    flow: primary.f,
-    match: { kind: "unsure", version: primary.f.version, alternatives: evs.map(({ f, e }) => ({ version: f.version, waiting: waitingOf(f, e) })) },
-    eval: ev,
-  };
+  const flow = versionAt(versions, ms(journey.startedAt));
+  return { flow, match: { version: flow.version }, eval: evaluate(journey, flow, events, now, components) };
 }

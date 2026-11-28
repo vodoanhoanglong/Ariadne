@@ -15,8 +15,8 @@ npm run build        # typecheck + build ra dist/
 |---|---|---|
 | `#/search` | Tra cứu theo `agent_id`, TID, `journey_id` + khoảng ngày (bắt buộc) | 01, 02 |
 | `#/journey/:id?step=` | Hành trình: điểm gãy, pipeline có hành trình con lồng bên dưới, chi tiết trạm, agent, thời gian từng trạm | 01–08 |
-| `#/flows/:code/:ver` | Bản đồ luồng (trang chi tiết, mở từ Catalog › Luồng hoặc từ hành trình): bản đang chạy, thanh % khi đang chuyển bản, bước mới so với bản trước | 09, 10 |
-| `#/catalog?tab=&flow=&comp=&team=` | Catalog: luồng (bản đang chạy hoặc thanh chuyển bản, các bản, publish); service (nhóm app / dịch vụ / đối tác, mã cấu hình, SDK); team (kênh trực có link, người phụ trách) | 11, 12 |
+| `#/flows/:code/:ver` | Bản đồ luồng (trang chi tiết, mở từ Catalog › Luồng hoặc từ hành trình): bản đang chạy, thay đổi so với bản trước (bước mới, sửa, bỏ), nhắc thời điểm publish khi xem bản nháp | 09, 10 |
+| `#/catalog?tab=&flow=&comp=&team=` | Catalog: luồng (bản đang chạy, các bản kèm hiệu lực, publish); service (nhóm app / dịch vụ / đối tác, mã cấu hình, SDK); team (kênh trực có link, người phụ trách) | 11, 12 |
 
 Giờ demo cố định `25/11/2026 10:44:00` để trạng thái "quá SLA" luôn tái hiện được.
 
@@ -29,9 +29,12 @@ Giờ demo cố định `25/11/2026 10:44:00` để trạng thái "quá SLA" lu�
 | Mã giao dịch `91530288103` | Hóa đơn nước bị từ chối, trạm Gạch nợ chọn sẵn |
 | Mã giao dịch `148210494336` | Hành trình con cashback: SOF -9000 nhưng Core vẫn ghi |
 | Mã khách hàng `10384756` | QR, nguồn ngân hàng liên kết bảo trì (-86002) |
-| Mã khách hàng `10471236` | PAY_INAPP v4 đang chạy ở Chấm gian lận (nhận ra v4 vì Xác nhận không gửi `nextStep`) |
-| Mã khách hàng `10562938` | PAY_QR đang chuyển v1 → v2, giao dịch dừng ngay chỗ hai bản khác nhau: "chưa chắc v1 hay v2" |
-| Catalog → PAY_INAPP | Đang chuyển v3 → v4 (97%); hành trình 10:20 vẫn theo v3, hành trình 10:41 theo v4 |
+| Mã khách hàng `10471236` | PAY_INAPP v4 đang chạy ở Chấm gian lận, còn trong SLA |
+| Mã khách hàng `10562938` | PAY_INAPP đi qua Xử lý pending: Gạch nợ chưa có phản hồi, hỏi lại 3 lần, EVN xác nhận sau 5 phút, Thành công |
+| Catalog → PAY_INAPP | v4 đang chạy từ 10:30; hành trình 10:20 (`10293847`) theo v3 vì bắt đầu trước 10:30, hành trình 10:41 theo v4 |
+| Catalog → PAY_INAPP v5 (nháp) | Có thêm bước: bản đồ nhắc "chỉ publish sau khi deploy xong". Bấm Publish thì v4 tự ngừng đúng giờ đó |
+| Mã khách hàng `10715364` | PAY_INAPP 4 hóa đơn: Gạch nợ hỏng 3/4 lần với 2 loại lỗi, 3 lần hoàn tiền |
+| Catalog → CASHIN v3 (nháp) | So với v2: bỏ bước Gửi NAPAS (khối mờ, gạch ngang), Khởi tạo lệnh nới SLA (bước sửa), đường mới Khởi tạo lệnh → OTP |
 
 ## Cấu trúc
 
@@ -42,7 +45,7 @@ src/
   api/http.ts           Gọi REST thật (chưa có BE)
   api/mock/data.ts      Team, component, flow version, journey, event, trace, kết luận agent
   api/mock/index.ts     Mock API, cùng chữ ký với BE
-  domain/version.ts     Suy ra version của hành trình từ cửa sổ active_from/active_to và event (BE port lại)
+  domain/version.ts     Chọn version của hành trình theo giờ bắt đầu và khoảng hiệu lực (BE port lại)
   domain/evaluate.ts    Tính trạng thái từng trạm và điểm gãy lúc xem (BE port lại logic này)
   lib/layout.ts         Xếp đồ thị bước thành pipeline trái → phải (cột, làn)
   components/Pipeline   Đồ thị bước bằng React Flow, dùng cho Hành trình và Bản đồ luồng
@@ -62,25 +65,44 @@ Chạy với `VITE_API=http`. Dev server proxy `/api` sang `http://127.0.0.1:808
 | GET | `/api/journeys/:id` | `JourneyDetail` (đã tính `eval`, kèm `children`, `parent`) |
 | GET | `/api/traces/:traceId` | `TraceCall[]` |
 | GET | `/api/journeys/:id/agent` | `AgentSummary` |
-| POST | `/api/flows/:code/versions/:ver/publish` | `FlowSummary` |
-| POST | `/api/flows/:code/versions/:ver/retire` | `FlowSummary` (ngừng bản cũ, điền `activeTo`) |
+| POST | `/api/flows/:code/versions/:ver/publish` | `FlowSummary` (bản nháp thành bản đang chạy; bản đang chạy cũ tự ngừng) |
 | PATCH | `/api/teams/:code` | `Team` |
 | PATCH | `/api/components/:code` | `Component` (chỉ cho demo) |
 
 ## Version của hành trình
 
-Event không mang version. Mỗi version có `activeFrom` / `activeTo` (hệ thống tự điền):
+Mục tiêu: người xem không phải nghĩ về version. **Mỗi hành trình luôn thuộc đúng một version**, và mỗi luồng chỉ có **một bản đang chạy**.
 
-1. Ứng viên = các bản đã publish có cửa sổ chứa giờ bắt đầu hành trình. Thường một, đang chuyển bản thì hai.
-2. Hai ứng viên thì giữ bản mà event khớp (`domain/version.ts › fits`): mọi bước có trong bản, mỗi bước có bước đứng trước cũng có event, `nextStep` đúng cạnh, bước rẽ nhánh đã xong phải có `nextStep`.
-3. Khớp cả hai: `match.kind = "unsure"`, hiển thị theo bản mới, chỉ báo quá SLA khi quá ở mọi bản.
+### Cách chọn version (chỉ theo thời gian, không đoán từ event)
 
-MVP:
-- `activeFrom` điền lúc publish: luồng mới hoặc chỉ sửa SLA/tên thì bằng giờ publish; thêm bước thì bằng giờ bắt đầu sớm nhất của hành trình có event bước mới (một câu SQL).
-- `activeTo` của bản cũ điền khi team bấm **Ngừng vN** ở Catalog (`retireFlow`), bằng giờ bấm.
-- Publish lúc nào cũng được (catalog khai báo trước, các team bắn event sau). Tối đa hai bản cùng chạy: đang chuyển mà publish thêm thì bản cũ nhất ngừng luôn.
-- `FlowSummary.switching` là % hành trình 30 phút qua đi theo bản mới.
+- Mỗi version có khoảng hiệu lực **[`activeFrom`, `activeTo`)**:
+  - `activeFrom` = giờ publish bản đó.
+  - `activeTo` = giờ publish bản kế tiếp, hệ thống tự điền. Trống = đang chạy.
+- Hành trình thuộc version có khoảng hiệu lực chứa **giờ bắt đầu** của nó (giờ event của bước đầu). Bắt đầu đúng mốc publish thì tính cho bản mới.
+- Hành trình đang chạy dở lúc publish vẫn ở bản cũ tới khi xong. Bản nháp không có hiệu lực, không hành trình nào thuộc về nó.
+- Publish bản mới thì bản đang chạy tự ngừng đúng lúc đó. Không có nút "Ngừng", không có % đang chuyển.
 
-Mở rộng sau (xem artifact, tab Lộ trình): tự ngừng bản cũ sau 30 phút không còn hành trình, nhận ra bỏ bước / đổi cạnh, quét lại khi xem, cảnh báo "event không khớp bản nào".
+Ví dụ PAY_INAPP: v3 hiệu lực 02-10 09:00 → 25-11 10:30, v4 từ 25-11 10:30. Hành trình bắt đầu 10:29:59 thuộc v3 (kể cả khi 10:35 còn chạy), bắt đầu 10:30:00 thuộc v4.
+
+### Quy tắc publish
+
+| Thay đổi so với bản trước | Khi nào publish | Vì sao |
+|---|---|---|
+| **Sửa** (SLA, tên, mô tả, team, service) | Lúc nào cũng được, sửa bao nhiêu bước cũng được | Các bước không đổi nên đọc event không lệch. SLA mới áp cho hành trình bắt đầu sau lúc publish |
+| **Thêm bước** | **Sau khi** các service đã deploy xong | Publish sớm thì máy chưa deploy không bắn event bước mới, hành trình bị báo kẹt giả |
+| **Bỏ bước** | **Trước khi** deploy | Publish muộn thì máy đã deploy không bắn event bước cũ, hành trình bị báo kẹt giả |
+
+Thêm và bỏ cần hai thời điểm ngược nhau, nên một bản không nên vừa thêm vừa bỏ bước: tách làm hai bản. Màn bản đồ luồng tự nhắc quy tắc đúng khi xem bản nháp.
+
+### Đánh đổi đã chấp nhận: khoảng giao thoa lúc deploy
+
+Trong lúc đang deploy, hành trình rơi vào khoảng giao thoa có thể có event của một bước không thuộc version của nó. Bước đó **không được vẽ** trên UI (các bước trước và sau vẫn nối liền):
+
+| Trường hợp | Hành trình bị ảnh hưởng | Bước không hiện |
+|---|---|---|
+| Thêm bước | Bắt đầu trước lúc publish (thuộc bản cũ) nhưng đi qua máy đã deploy | Bước mới |
+| Bỏ bước | Bắt đầu sau lúc publish (thuộc bản mới) nhưng đi qua máy chưa deploy | Bước cũ |
+
+Event không mất, chỉ không được vẽ. **Nguồn sự thật** khi cần đối chiếu: bảng event của Ariadne (`journey_step_event`) hoặc log, trace của service. Mất event do produce lỗi thì service tự retry khi produce.
 
 BE tính `JourneyEval` theo `domain/evaluate.ts`: đi từ bước đầu theo cạnh và `nextStep`, bước nhiều TID thành "x/y", bước chưa có event so với `sla_ms` tính từ `ended_at` bước trước, team trạm gãy lấy theo `error.component`.

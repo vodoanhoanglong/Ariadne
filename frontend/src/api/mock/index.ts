@@ -5,9 +5,8 @@
 import type { AriadneApi } from "../client";
 import type { Component, FlowSummary, FlowVersion, Journey, JourneyDetail, JourneySummary } from "../../types";
 import { branchTitles } from "../../domain/evaluate";
-import { diffFlow } from "../../domain/diff";
 import { resolveJourney } from "../../domain/version";
-import { AGENT, COMPONENTS, DEMO_NOW, SWITCHES, EVENTS, FLOW_META, FLOW_VERSIONS, JOURNEYS, TEAMS, TRACES } from "./data";
+import { AGENT, CALL_TEAM, COMPONENTS, DEMO_NOW, EVENTS, FLOW_META, FLOW_VERSIONS, JOURNEYS, TEAMS, TRACES } from "./data";
 
 const teams = TEAMS.map((t) => ({ ...t }));
 const components = COMPONENTS.map((c) => ({ ...c }));
@@ -33,22 +32,7 @@ function summaries(): FlowSummary[] {
       .filter((f) => f.flowCode === code)
       .sort((a, b) => a.version - b.version)
       .map((f) => ({ version: f.version, status: f.status, stepCount: f.steps.length, publishedAt: f.publishedAt, activeFrom: f.activeFrom, activeTo: f.activeTo })),
-    switching: switchOf(code),
   }));
-}
-
-/** Đang chuyển: bản cũ và bản mới cùng đang chạy (đều PUBLISHED) */
-function switchOf(code: string) {
-  const sw = SWITCHES.find(
-    (x) => x.flowCode === code && flowOf(code, x.fromVersion)?.status === "PUBLISHED" && flowOf(code, x.toVersion)?.status === "PUBLISHED",
-  );
-  if (!sw) {
-    // Hai bản cùng chạy nhưng chưa có giao dịch nào theo bản mới
-    const live = flows.filter((o) => o.flowCode === code && o.status === "PUBLISHED").sort((a, b) => a.version - b.version);
-    return live.length >= 2 ? { fromVersion: live[0].version, toVersion: live[1].version, pct: 0, journeys: 0, windowMin: 30 } : undefined;
-  }
-  const { firstSeen: _f, flowCode: _c, ...rest } = sw;
-  return rest;
 }
 
 function summarize(j: Journey, hitTid?: string): JourneySummary {
@@ -139,7 +123,14 @@ export const mockApi: AriadneApi = {
     return j ? delay(detail(j)) : fail("Không tìm thấy hành trình");
   },
 
-  getTrace: (traceId) => delay(TRACES[traceId] ?? [], 120),
+  getTrace: (traceId) =>
+    delay(
+      (TRACES[traceId] ?? []).map((c) => ({
+        ...c,
+        teamCode: components.find((x) => x.componentCode === c.target)?.teamCode ?? CALL_TEAM[c.target] ?? undefined,
+      })),
+      120,
+    ),
 
   getAgentSummary: (id) => {
     const a = AGENT[id];
@@ -149,32 +140,14 @@ export const mockApi: AriadneApi = {
   publishFlow: (code, ver) => {
     const f = flowOf(code, ver);
     if (!f) return fail("Không có version này");
-    // Publish lúc nào cũng được: catalog khai báo trước, các team bắn event sau.
-    // Tối đa hai bản cùng chạy: đang chuyển mà publish thêm thì bản cũ nhất ngừng luôn.
+    if (f.status !== "DRAFT") return fail("Chỉ publish được bản nháp");
+    // Mỗi luồng chỉ có một bản đang chạy. Publish bản mới thì bản đang chạy tự ngừng đúng lúc đó:
+    // giao dịch bắt đầu từ giờ này trở đi xem theo bản mới, giao dịch trước đó giữ bản cũ.
     const now = new Date(DEMO_NOW).toISOString();
-    const sw = switchOf(code);
-    if (sw) Object.assign(flowOf(code, sw.fromVersion)!, { status: "RETIRED", activeTo: now });
-    const base = flows.filter((o) => o.flowCode === code && o.status === "PUBLISHED").sort((a, b) => b.version - a.version)[0];
-    const d = base ? diffFlow(base, f) : undefined;
-    const structural = !!d && (d.addedSteps.length + d.removedSteps.length + d.addedEdges.length + d.removedEdges.length > 0);
-    f.status = "PUBLISHED";
-    f.publishedAt = now;
-    if (!base || !structural) {
-      // Luồng mới, hoặc chỉ sửa SLA/tên: không có event nào phân biệt hai bản, nên đổi ngay
-      f.activeFrom = now;
-      if (base) Object.assign(base, { status: "RETIRED", activeTo: now });
-    } else {
-      // Thêm/bỏ bước, đổi cạnh: active_from = giờ bắt đầu sớm nhất của giao dịch có thay đổi (có thể trước lúc publish).
-      // Chưa có giao dịch nào thì để trống ("chờ giao dịch đầu tiên"); bản cũ vẫn chạy, hai bản cùng chạy = đang chuyển.
-      f.activeFrom = SWITCHES.find((x) => x.flowCode === code && x.toVersion === ver)?.firstSeen;
-    }
-    return delay(summaries().find((s) => s.flowCode === code)!);
-  },
-
-  retireFlow: (code, ver) => {
-    const f = flowOf(code, ver);
-    if (!f || f.status !== "PUBLISHED") return fail("Chỉ ngừng được bản đang chạy");
-    Object.assign(f, { status: "RETIRED", activeTo: new Date(DEMO_NOW).toISOString() });
+    flows
+      .filter((o) => o.flowCode === code && o.status === "PUBLISHED")
+      .forEach((o) => Object.assign(o, { status: "RETIRED", activeTo: now }));
+    Object.assign(f, { status: "PUBLISHED", publishedAt: now, activeFrom: now, activeTo: undefined });
     return delay(summaries().find((s) => s.flowCode === code)!);
   },
 

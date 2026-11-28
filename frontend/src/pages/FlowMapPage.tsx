@@ -1,6 +1,7 @@
 /*
  * Bản đồ luồng: trang chi tiết của một luồng, mở từ Catalog › Luồng hoặc từ một hành trình.
- *  - Đầu trang: tên luồng, mã luồng, owner, nút chọn phiên bản (popup), một dải trạng thái của bản đang xem.
+ *  - Đầu trang: tên luồng, mã luồng, owner, nút chọn phiên bản (popup), một dải ghi chú khi xem bản nháp hoặc bản đã ngừng.
+ *  - Mỗi luồng chỉ có một bản đang chạy; hành trình thuộc bản có hiệu lực lúc nó bắt đầu (domain/version.ts).
  *  - Thay đổi so với bản trước chỉ tô trên sơ đồ (bước mới, bước sửa, đường mới), chú thích giải nghĩa.
  *  - Mỗi khối có tên, mã bước, SLA, team. Bấm khối để xem chi tiết bước ngay dưới sơ đồ.
  */
@@ -24,7 +25,7 @@ function pickVersion(f: FlowSummary, ver?: number) {
   return (liveOf(f) ?? f.versions.at(-1)!).version;
 }
 
-type Tone = "live" | "switch" | "old" | "draft";
+type Tone = "live" | "old" | "draft";
 
 /**
  * SLA tối đa: tổng SLA theo đường dài nhất từ bước đầu tới bước cuối, coi mỗi bước dùng hết SLA của nó.
@@ -42,13 +43,10 @@ function maxSla(fv: FlowVersion): { ms: number; path: string[] } {
   return walk(initStepOf(fv));
 }
 
-/** Nhãn trạng thái của một bản, tính cả lúc đang chuyển */
-function stateOf(f: FlowSummary, v: FlowVersionSummary): { tone: Tone; label: string } {
-  const sw = f.switching;
+/** Nhãn trạng thái của một bản. Mỗi luồng chỉ có một bản đang chạy */
+function stateOf(v: FlowVersionSummary): { tone: Tone; label: string } {
   if (v.status === "DRAFT") return { tone: "draft", label: "Bản nháp" };
   if (v.status === "RETIRED") return { tone: "old", label: "Đã ngừng" };
-  if (sw && sw.fromVersion === v.version) return { tone: "switch", label: "Đang thay dần" };
-  if (sw && sw.toVersion === v.version) return { tone: "switch", label: "Đang lên dần" };
   return { tone: "live", label: "Đang chạy" };
 }
 
@@ -83,6 +81,8 @@ export function FlowMapPage({ code, ver }: { code?: string; ver?: number }) {
             added: new Set(diff.addedSteps.map((s) => s.stepCode)),
             changed: new Set(diff.changedSteps.map((c) => c.stepCode)),
             newEdges: new Set(diff.addedEdges.map(([a, b]) => `${a}>${b}`)),
+            removedSteps: diff.removedSteps,
+            removedEdges: diff.removedEdges.map(([fromStep, toStep]) => ({ fromStep, toStep })),
           }
         : undefined,
     [diff, version],
@@ -117,12 +117,14 @@ export function FlowMapPage({ code, ver }: { code?: string; ver?: number }) {
                 <dt>Owner</dt>
                 <dd>{owner ? <a href={`#/catalog?tab=teams&team=${owner.teamCode}`}>{owner.name}</a> : "—"}</dd>
               </div>
-              <div>
-                <dt>Hiệu lực</dt>
-                <dd className="num">
-                  {cur.status === "DRAFT" ? "Chưa publish" : `${cur.activeFrom ? when(cur.activeFrom) : "chờ giao dịch đầu"} → ${cur.activeTo ? when(cur.activeTo) : "nay"}`}
-                </dd>
-              </div>
+              {cur.status === "DRAFT" ? null : (
+                <div>
+                  <dt>Hiệu lực</dt>
+                  <dd className="num">
+                    {`${cur.activeFrom ? when(cur.activeFrom) : "chờ giao dịch đầu"} → ${cur.activeTo ? when(cur.activeTo) : "nay"}`}
+                  </dd>
+                </div>
+              )}
               <div>
                 <dt>Số bước</dt>
                 <dd className="num">{fv && ready ? fv.steps.length : cur.stepCount}</dd>
@@ -132,7 +134,7 @@ export function FlowMapPage({ code, ver }: { code?: string; ver?: number }) {
           </div>
           <VersionPicker flow={flow} version={version} />
         </header>
-        <VersionNotice flow={flow} v={cur} />
+        <VersionNotice flow={flow} v={cur} diff={diff} />
       </section>
 
       <section className="card map-card">
@@ -145,7 +147,6 @@ export function FlowMapPage({ code, ver }: { code?: string; ver?: number }) {
         ) : (
           <div className="skeleton-block" style={{ height: 260 }} aria-busy={loading} />
         )}
-        <p className="map-tip">Bấm vào một bước để xem chi tiết. Luồng dài thì kéo sơ đồ sang ngang.</p>
         {ready && step ? <StepDetail fv={fv!} step={step} diff={diff} onSel={setSelStep} /> : null}
       </section>
     </div>
@@ -184,7 +185,7 @@ function VersionPicker({ flow, version }: { flow: FlowSummary; version: number }
     };
   }, [open]);
   const cur = flow.versions.find((v) => v.version === version)!;
-  const st = stateOf(flow, cur);
+  const st = stateOf(cur);
   const rows = [...flow.versions].reverse();
   return (
     <div className="vpick" ref={ref}>
@@ -198,9 +199,9 @@ function VersionPicker({ flow, version }: { flow: FlowSummary; version: number }
         <div className="vpop" role="listbox" aria-label="Các phiên bản">
           <div className="vpop-head">{flow.versions.length} phiên bản</div>
           {rows.map((v) => {
-            const s = stateOf(flow, v);
-            const span =
-              v.status === "DRAFT" ? "Chưa publish" : `${v.activeFrom ? when(v.activeFrom) : "chờ giao dịch đầu"} → ${v.activeTo ? when(v.activeTo) : "nay"}`;
+            const s = stateOf(v);
+            // Bản nháp chưa có hiệu lực: chỉ hiện nhãn Nháp
+            const span = v.status === "DRAFT" ? null : `${v.activeFrom ? when(v.activeFrom) : "chờ giao dịch đầu"} → ${v.activeTo ? when(v.activeTo) : "nay"}`;
             return (
               <button
                 key={v.version}
@@ -213,10 +214,13 @@ function VersionPicker({ flow, version }: { flow: FlowSummary; version: number }
                   go(flowHref(flow.flowCode, v.version));
                 }}
               >
-                <b className="vpop-ver">v{v.version}</b>
+                {/* Chấm màu + số bản; bên phải: trạng thái bằng chữ cùng màu, dòng dưới là hiệu lực */}
+                <b className="vpop-ver">
+                  <span className={`vdot t-${s.tone}`} />v{v.version}
+                </b>
                 <span className="vpop-main">
-                  <span className={`vstate-pill t-${s.tone}`}>{s.label}</span>
-                  <span className="vpop-span num">{span}</span>
+                  <span className={`vpop-st t-${s.tone}`}>{s.label}</span>
+                  {span ? <span className="vpop-span num">{span}</span> : null}
                 </span>
                 {v.version === version ? <Icon name="check" size={15} className="vpop-check" /> : null}
               </button>
@@ -228,38 +232,38 @@ function VersionPicker({ flow, version }: { flow: FlowSummary; version: number }
   );
 }
 
-/* ---------- Ghi chú cho bản đang xem: chỉ khi đang chuyển, đã ngừng hoặc còn nháp ---------- */
+/* ---------- Ghi chú cho bản đang xem: chỉ khi đã ngừng hoặc còn nháp ---------- */
 
-function VersionNotice({ flow, v }: { flow: FlowSummary; v: FlowVersionSummary }) {
-  const st = stateOf(flow, v);
-  const sw = flow.switching;
+/**
+ * Bản nháp: nhắc đúng thời điểm publish theo loại thay đổi so với bản trước.
+ *  - Thêm bước: publish sau khi deploy xong (publish sớm thì máy chưa deploy không bắn event bước mới, báo kẹt giả).
+ *  - Bỏ bước: publish trước khi deploy (publish muộn thì máy đã deploy không bắn event bước cũ, báo kẹt giả).
+ *  - Vừa thêm vừa bỏ: hai thời điểm ngược nhau, nên tách làm hai bản.
+ *  - Chỉ sửa: lúc nào cũng được.
+ */
+function publishRule(diff?: FlowDiff): string {
+  if (!diff) return "Bản nháp";
+  const add = diff.addedSteps.length > 0;
+  const del = diff.removedSteps.length > 0;
+  if (add && del) return "Có cả bước mới và bước bị loại bỏ. Cần tách thành hai bản để publish riêng.";
+  if (add) return "Có bước mới. Chỉ publish khi các service liên quan đã deploy hoàn tất.";
+  if (del) return "Có bước bị loại bỏ. Cần publish trước khi các service liên quan bắt đầu deploy.";
+  return "Chỉ cập nhật thông tin bước. Có thể publish bất cứ lúc nào.";
+}
+
+function VersionNotice({ flow, v, diff }: { flow: FlowSummary; v: FlowVersionSummary; diff?: FlowDiff }) {
+  const st = stateOf(v);
   const live = liveOf(flow);
   let icon = "clock";
   let text: ReactNode;
   let action: { href: string; label: string } | undefined;
   if (st.tone === "draft") {
     icon = "edit";
-    text = "Bản nháp, chưa dùng để xem giao dịch. Publish thì giao dịch mới bắt đầu được nhận theo bản này.";
+    text = publishRule(diff);
     action = { href: `#/catalog?tab=flows&flow=${flow.flowCode}`, label: "Mở Catalog" };
   } else if (st.tone === "old") {
     text = "Giao dịch bắt đầu trong thời gian hiệu lực vẫn xem theo bản này.";
-    if (live) action = { href: flowHref(flow.flowCode, live.version), label: `Xem bản mới nhất v${live.version}` };
-  } else if (st.tone === "switch" && sw) {
-    const isOld = sw.fromVersion === v.version;
-    const pct = isOld ? 100 - sw.pct : sw.pct;
-    const other = isOld ? sw.toVersion : sw.fromVersion;
-    icon = "route";
-    text = (
-      <span className="vnote-sw">
-        <span className="vnote-track" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
-          <i style={{ width: `${Math.max(pct, 2)}%` }} />
-        </span>
-        <span>
-          <b className="num">{pct}%</b> giao dịch {sw.windowMin} phút qua đi theo v{v.version}, còn lại theo v{other}.
-        </span>
-      </span>
-    );
-    action = { href: flowHref(flow.flowCode, other), label: `Xem v${other}` };
+    if (live) action = { href: flowHref(flow.flowCode, live.version), label: `Xem bản đang chạy v${live.version}` };
   } else return null;
   return (
     <div className={`vnote t-${st.tone}`}>
@@ -271,6 +275,23 @@ function VersionNotice({ flow, v }: { flow: FlowSummary; v: FlowVersionSummary }
         </a>
       ) : null}
     </div>
+  );
+}
+
+/** SLA của bước: "⏱ 4s"; bản này có đổi thì "⏱ 2s → 4s", giá trị mới tô màu "Bước sửa" */
+function SlaValue({ ms, fromMs }: { ms: number; fromMs?: number }) {
+  const changed = fromMs !== undefined && fromMs !== ms;
+  return (
+    <span className="sla-v">
+      <Icon name="clock" size={14} />
+      {changed ? (
+        <>
+          <span className="sla-old num">{fmtDur(fromMs)}</span>
+          <span className="sla-arrow" aria-hidden="true">→</span>
+        </>
+      ) : null}
+      <b className={`num${changed ? " is-mod" : ""}`}>{fmtDur(ms)}</b>
+    </span>
   );
 }
 
@@ -286,7 +307,10 @@ function StepDetail({ fv, step, diff, onSel }: { fv: FlowVersion; step: FlowStep
   const t = step.teamOverride ? team(step.teamOverride) : teamOfComp(step.componentCode);
   const added = diff?.addedSteps.some((s) => s.stepCode === step.stepCode);
   const changed = diff?.changedSteps.find((x) => x.stepCode === step.stepCode);
-  const slaFrom = changed?.fields.find((f) => f.field === "sla")?.from;
+  // Phần nào bị sửa so với bản trước thì tô cùng màu với nhãn "Bước sửa"
+  const slaChange = changed?.fields.find((f) => f.field === "sla");
+  const titleMod = !!changed?.fields.some((f) => f.field === "title");
+  const compMod = !!changed?.fields.some((f) => f.field === "component");
   const chips = (list: string[], empty: string) =>
     list.length ? (
       // Nhiều bước ở cùng một phía luôn là "một trong các bước" (rẽ nhánh hoặc gộp nhánh), nên nối bằng "hoặc"
@@ -306,7 +330,7 @@ function StepDetail({ fv, step, diff, onSel }: { fv: FlowVersion; step: FlowStep
   return (
     <div className="sdetail">
       <div className="sd-head">
-        <h3>{step.title}</h3>
+        <h3 className={titleMod ? "is-mod" : undefined}>{step.title}</h3>
         <SetupCode code={step.stepCode} what="bước" />
         {step.stepCode === initStepOf(fv) ? <span className="sd-tag t-accent">Bước đầu</span> : null}
         {outs.length > 1 ? <span className="sd-tag">Rẽ nhánh</span> : null}
@@ -320,7 +344,9 @@ function StepDetail({ fv, step, diff, onSel }: { fv: FlowVersion; step: FlowStep
             <div>
               <dt>Service</dt>
               <dd>
-                <a href={`#/catalog?tab=components&comp=${step.componentCode}`}>{c?.name ?? step.componentCode}</a>
+                <a className={compMod ? "is-mod" : undefined} href={`#/catalog?tab=components&comp=${step.componentCode}`}>
+                  {c?.name ?? step.componentCode}
+                </a>
                 {c?.description ? <span className="sd-sub">{c.description}</span> : null}
               </dd>
             </div>
@@ -349,11 +375,7 @@ function StepDetail({ fv, step, diff, onSel }: { fv: FlowVersion; step: FlowStep
             <div>
               <dt>SLA</dt>
               <dd>
-                <span>
-                  <b className="num">{fmtDur(step.slaMs)}</b>
-                  {slaFrom ? <span className="sd-was"> · trước là {slaFrom}</span> : null}
-                </span>
-                <span className="sd-sub">Tính từ lúc bước trước xong</span>
+                <SlaValue ms={step.slaMs} fromMs={slaChange?.fromMs} />
               </dd>
             </div>
           </dl>

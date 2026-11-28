@@ -2,28 +2,48 @@
  * Kết luận của agent, viết cho người không rành kỹ thuật:
  * một câu kết luận, tiền đang ở đâu, có bao nhiêu ca giống vậy, giải thích ngắn, và các tin nhắn soạn sẵn.
  * Agent chỉ soạn, người bấm gửi.
+ * "Xem thêm" và các tin nhắn soạn sẵn mở trong popup, để khối Kết luận giữ nguyên chiều cao.
+ * Các tin soạn sẵn gom vào một nút "Soạn tin": popup liệt kê theo thứ tự ưu tiên (tin chính trước), cùng một kiểu;
+ * bấm một tin thì xem bản nháp ngay trong popup đó (chỉ có tiêu đề, muốn chọn tin khác thì đóng rồi mở lại).
+ * Chỉ có một tin thì mở thẳng bản nháp.
  */
-import { useState } from "react";
+import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import { api } from "../api/client";
 import type { AgentSummary, JourneyDetail } from "../types";
 import { copyText } from "../lib/format";
 import { useAsync, useCatalog, useToast } from "../lib/hooks";
 import { Icon } from "./Icon";
+import { Modal } from "./Modal";
 
 const SIDE: Record<AgentSummary["side"], { label: string; tone: string }> = {
   customer: { label: "Lỗi phía khách", tone: "run" },
   partner: { label: "Lỗi phía đối tác", tone: "warn" },
   system: { label: "Sự cố hệ thống", tone: "risk" },
-  none: { label: "Không có lỗi", tone: "ok" },
+  none: { label: "Không cần xử lý", tone: "ok" },
 };
 
 export function AgentCard({ jd }: { jd: JourneyDetail }) {
   const id = jd.journey.journeyId;
   const { data, loading, error } = useAsync(() => api.getAgentSummary(id), [id]);
   const { comp } = useCatalog();
-  const [open, setOpen] = useState<number | null>(null);
+  // null: đóng; "list": danh sách tin; số: đang xem bản nháp của tin đó
+  const [sheet, setSheet] = useState<null | "list" | number>(null);
   const [more, setMore] = useState(false);
   const toast = useToast();
+  const closeSheet = useCallback(() => setSheet(null), []);
+  // "Xem thêm" chỉ hiện khi đoạn giải thích thật sự bị cắt thành "…"
+  const sumRef = useRef<HTMLParagraphElement>(null);
+  const [clamped, setClamped] = useState(false);
+  useLayoutEffect(() => {
+    const el = sumRef.current;
+    if (!el) return;
+    const check = () => setClamped(el.scrollHeight > el.clientHeight + 1);
+    check();
+    const ro = new ResizeObserver(check);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [data?.summary]);
+  const closeMore = useCallback(() => setMore(false), []);
 
   return (
     <section className="card acard" aria-busy={loading}>
@@ -63,45 +83,73 @@ export function AgentCard({ jd }: { jd: JourneyDetail }) {
               </div>
             ) : null}
           </dl>
-          <div className="acard-sumwrap">
-            <p className={`acard-sum${more ? "" : " is-clamped"}`}>{data.summary}</p>
-            {data.summary.length > 160 ? (
-              <button type="button" className="link-btn" onClick={() => setMore(!more)}>
-                {more ? "Thu gọn" : "Xem thêm"}
-              </button>
-            ) : null}
-          </div>
-          {data.actions.length ? (
+          <p className="acard-sum is-clamped" ref={sumRef}>
+            {data.summary}
+          </p>
+          {more ? (
+            <Modal title="Kết luận" badge={<span className={`side-chip t-${SIDE[data.side].tone}`}>{SIDE[data.side].label}</span>} onClose={closeMore}>
+              <p className="modal-lead">{data.verdict}</p>
+              <p className="modal-text">{data.summary}</p>
+            </Modal>
+          ) : null}
+          {data.actions.length || clamped ? (
             <div className="acard-actions">
               <div className="acard-btns">
-                {data.actions.map((a, i) => (
+                {data.actions.length ? (
                   <button
-                    key={i}
                     type="button"
-                    className={`btn small ${a.primary ? "primary" : ""}${open === i ? " is-open" : ""}`}
-                    onClick={() => setOpen(open === i ? null : i)}
-                    aria-expanded={open === i}
+                    className="btn small primary"
+                    onClick={() => setSheet(data.actions.length === 1 ? 0 : "list")}
+                    aria-haspopup="dialog"
                   >
                     <Icon name="send" size={13} />
-                    {a.label}
+                    Soạn tin
+                    {data.actions.length > 1 ? <span className="btn-count">{data.actions.length}</span> : null}
                   </button>
-                ))}
+                ) : null}
+                {clamped ? (
+                  <button type="button" className="link-btn acard-more" onClick={() => setMore(true)} aria-haspopup="dialog">
+                    Xem thêm
+                  </button>
+                ) : null}
               </div>
-              {open !== null ? (
-                <div className="draft">
-                  {data.actions[open].to ? <span className="sd-sub">Gửi tới {data.actions[open].to}</span> : null}
-                  <p>{data.actions[open].draft}</p>
-                  <div className="draft-foot">
-                    <span className="muted small">Bản nháp, bạn tự gửi.</span>
-                    <button
-                      type="button"
-                      className="btn small"
-                      onClick={async () => toast((await copyText(data.actions[open].draft)) ? "Đã copy bản nháp" : "Trình duyệt chặn copy, hãy bôi đen để copy")}
-                    >
-                      <Icon name="copy" size={13} /> Copy
-                    </button>
+              {sheet === "list" ? (
+                <Modal title="Soạn tin" sub="Theo thứ tự ưu tiên. Chọn một tin để xem bản nháp." onClose={closeSheet}>
+                  <div className="act-list">
+                    {byPriority(data.actions).map(({ a, i }) => (
+                      <button key={i} type="button" className="act-item" onClick={() => setSheet(i)}>
+                        <Icon name="send" size={15} />
+                        <span className="act-text">
+                          <b>{a.label}</b>
+                          <span>{a.to ? `Gửi tới ${a.to}` : "Gửi cho khách qua CSKH"}</span>
+                        </span>
+                        <Icon name="next" size={15} className="act-chev" />
+                      </button>
+                    ))}
                   </div>
-                </div>
+                </Modal>
+              ) : null}
+              {typeof sheet === "number" ? (
+                <Modal
+                  title={data.actions[sheet].label}
+                  onClose={closeSheet}
+                  footer={
+                    <>
+                      <span className="muted small">Bản nháp, bạn tự gửi.</span>
+                      <button
+                        type="button"
+                        className="btn small primary"
+                        onClick={async () =>
+                          toast((await copyText(data.actions[sheet].draft)) ? "Đã copy bản nháp" : "Trình duyệt chặn copy, hãy bôi đen để copy")
+                        }
+                      >
+                        <Icon name="copy" size={13} /> Copy
+                      </button>
+                    </>
+                  }
+                >
+                  <p className="modal-draft">{data.actions[sheet].draft}</p>
+                </Modal>
               ) : null}
             </div>
           ) : null}
@@ -109,4 +157,9 @@ export function AgentCard({ jd }: { jd: JourneyDetail }) {
       ) : null}
     </section>
   );
+}
+
+/** Tin chính (primary) lên trước, còn lại giữ thứ tự agent đưa ra */
+function byPriority(actions: AgentSummary["actions"]) {
+  return actions.map((a, i) => ({ a, i })).sort((x, y) => Number(!!y.a.primary) - Number(!!x.a.primary) || x.i - y.i);
 }

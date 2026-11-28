@@ -22,13 +22,14 @@ import {
   type NodeProps,
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
-import type { FlowVersion, JourneyDetail, StepStatus } from "../types";
+import type { FlowStep, FlowVersion, JourneyDetail, StepEdge, StepStatus } from "../types";
 import { layoutFlow } from "../lib/layout";
 import { edgeKey, initStepOf, outEdges } from "../domain/evaluate";
-import { fmtDur, STEP_LABEL } from "../lib/format";
+import { fmtChip, fmtDur, STEP_LABEL } from "../lib/format";
 import { useCatalog, useWidth } from "../lib/hooks";
 import { Icon } from "./Icon";
 import { STATUS_ICON } from "./Status";
+import { LegendPopover, type LegendGroup } from "./LegendPopover";
 
 /** Kích thước khối, khoảng cột và làn theo mode */
 const DIMS = {
@@ -38,12 +39,12 @@ const DIMS = {
 
 type Tone = "ok" | "warn" | "risk" | "accent";
 /** Chip trạng thái + số đo trên khối: bản đồ dùng "plain" (SLA), hành trình dùng màu theo trạng thái */
-type ChipTone = "plain" | "ok" | "warn" | "risk" | "run" | "skip";
+type ChipTone = "plain" | "ok" | "warn" | "risk" | "run" | "late" | "skip";
 
 interface StepData extends Record<string, unknown> {
   title: string;
   sub: string;
-  status: StepStatus | "plain" | "new" | "mod";
+  status: StepStatus | "plain" | "new" | "mod" | "del";
   /** Khối lớn: mã bước, team, và số đo bên phải (bản đồ: SLA; hành trình: thời gian chạy, quá hạn, x/y) */
   map?: { code: string; team: string; metric: string; metricTone?: ChipTone; metricIcon?: string; spin?: boolean };
   badge?: { text: string; tone: Tone };
@@ -74,7 +75,7 @@ function MapNodeBody({ data }: { data: StepData }) {
       <span className="pn-mid">
         <code className="pn-code">{m.code}</code>
         {m.metric ? (
-          <span className={`pn-chip t-${m.metricTone ?? "plain"}`} title={m.metricTone === "risk" && m.metricIcon === "clock" ? "Đã quá SLA" : undefined}>
+          <span className={`pn-chip t-${m.metricTone ?? "plain"}`} title={m.metricTone === "late" ? "Chưa xong, đã quá SLA" : undefined}>
             {m.metricIcon ? <Icon name={m.metricIcon} size={11} stroke={2.6} className={m.spin ? "spin" : undefined} /> : null}
             {m.metric}
           </span>
@@ -97,7 +98,7 @@ const StepNode = memo(function StepNode({ data }: NodeProps<StepNodeT>) {
           type="button"
           className={`pnode pnode-map s-${st}${data.selected ? " is-sel" : ""}${data.onSelect ? "" : " is-static"}`}
           onClick={data.onSelect}
-          aria-label={`${data.title} (${data.map.code})${st !== "plain" && st !== "new" && st !== "mod" ? `: ${STEP_LABEL[st as StepStatus]}` : ""}`}
+          aria-label={`${data.title} (${data.map.code})${st === "del" ? ": đã bỏ ở bản này" : st !== "plain" && st !== "new" && st !== "mod" ? `: ${STEP_LABEL[st as StepStatus]}` : ""}`}
           aria-pressed={data.selected}
         >
           <MapNodeBody data={data} />
@@ -107,9 +108,9 @@ const StepNode = memo(function StepNode({ data }: NodeProps<StepNodeT>) {
         <Handle type="source" position={Position.Right} id="r" className="h-hidden" isConnectable={false} />
       </>
     );
-  const plain = st === "plain" || st === "new" || st === "mod";
-  const icon = plain ? (data.branch ? "branch" : null) : STATUS_ICON[st];
-  const label = plain ? data.title : `${data.title}: ${STEP_LABEL[st]}`;
+  const plain = st === "plain" || st === "new" || st === "mod" || st === "del";
+  const icon = plain ? (data.branch ? "branch" : null) : STATUS_ICON[st as StepStatus];
+  const label = plain ? data.title : `${data.title}: ${STEP_LABEL[st as StepStatus]}`;
   return (
     <>
       <Handle type="target" position={Position.Left} id="l" className="h-hidden" isConnectable={false} />
@@ -162,6 +163,10 @@ export interface MapDiff {
   changed: Set<string>;
   /** `${from}>${to}` */
   newEdges: Set<string>;
+  /** Bước có ở bản trước, bản này bỏ: vẫn vẽ mờ ở chỗ cũ để thấy bản này bỏ gì */
+  removedSteps: FlowStep[];
+  /** Đường có ở bản trước, bản này bỏ */
+  removedEdges: StepEdge[];
 }
 
 export interface PipelineProps {
@@ -208,7 +213,10 @@ export function Pipeline({ mode, flow, journey, selected, onSelect, diff }: Pipe
         return nearSource;
       };
       const selStep = mode === "map" ? selected : undefined;
-      const out = outEdges(f);
+      // Rẽ nhánh và bước đầu tính theo bản đang xem, không tính đường đã bỏ
+      const out = outEdges(flow);
+      const delSteps = new Set(diff?.removedSteps.map((s) => s.stepCode) ?? []);
+      const delEdges = new Set(diff?.removedEdges.map((e) => edgeKey(e.fromStep, e.toStep)) ?? []);
       const jid = jd?.journey.journeyId ?? "map";
       const used = new Set(jd?.eval.usedEdges ?? []);
       const now = jd?.evaluatedAt ?? 0;
@@ -223,20 +231,26 @@ export function Pipeline({ mode, flow, journey, selected, onSelect, diff }: Pipe
         let metricIcon: string | undefined = "clock";
         let spin = false;
         if (st) {
-          if (st.events.length > 1 || st.status === "partial") {
-            metric = `${st.events.length - st.failedCount}/${st.events.length}`;
-            metricTone = st.failedCount ? "warn" : "ok";
-            metricIcon = st.failedCount ? "alert" : "check";
-          } else if (st.status === "late" && st.dueAt) {
-            metric = `+${fmtDur(now - st.dueAt)}`;
-            metricTone = "risk";
-            metricIcon = "clock";
+          if (st.parts) {
+            // Xong một phần (hoặc nhiều lần đều xong): phần thành công / tổng phần (lần chạy, hoặc bước + lời gọi phụ)
+            metric = `${st.parts.ok}/${st.parts.total}`;
+            metricTone = st.parts.ok < st.parts.total ? "warn" : "ok";
+            metricIcon = st.parts.ok < st.parts.total ? "alert" : "check";
+          } else if (st.status === "late" && st.waitingSince !== undefined) {
+            // Chưa có event, đã quá SLA: y như chip "đang chạy" (thời gian chạy tới giờ xem, icon xoay), chỉ đổi sang màu đỏ
+            metric = fmtChip(now - st.waitingSince);
+            metricTone = "late";
+            metricIcon = "loader";
+            spin = true;
           } else if (st.startedAt !== undefined && st.endedAt !== undefined) {
-            metric = fmtDur(st.endedAt - st.startedAt);
-            metricTone = st.status === "fail" ? "risk" : st.softError ? "warn" : "ok";
-            metricIcon = st.status === "fail" ? "x" : st.softError ? "alert" : "check";
+            // Màu số thời gian theo SLA (trong / quá), icon theo trạng thái bước (xong / lỗi / lỗi phụ)
+            const d = st.endedAt - st.startedAt;
+            metric = fmtChip(d);
+            metricTone = d > s.slaMs ? "risk" : "ok";
+            metricIcon = st.status === "fail" ? "x" : "check";
           } else if (st.waitingSince !== undefined) {
-            metric = fmtDur(now - st.waitingSince);
+            // Chưa có event, còn trong hạn (quá hạn đã rơi vào nhánh "late" ở trên): cùng màu với khối "Đang chạy"
+            metric = fmtChip(now - st.waitingSince);
             metricTone = "run";
             metricIcon = "loader";
             spin = true;
@@ -255,13 +269,14 @@ export function Pipeline({ mode, flow, journey, selected, onSelect, diff }: Pipe
           data: {
             title: s.title,
             sub,
-            status: st ? st.status : diff?.added.has(s.stepCode) ? "new" : diff?.changed.has(s.stepCode) ? "mod" : "plain",
+            status: st ? st.status : delSteps.has(s.stepCode) ? "del" : diff?.added.has(s.stepCode) ? "new" : diff?.changed.has(s.stepCode) ? "mod" : "plain",
             map: { code: s.stepCode, team: teamName(s.componentCode, s.teamOverride), metric, metricTone, metricIcon, spin },
             badge: kids.length ? { text: `${kids.length} hành trình con`, tone: "accent" } : undefined,
             selected: selected === selKey,
             branch: (out[s.stepCode] ?? []).length > 1,
-            init: s.stepCode === (jd ? jd.eval.initStep : initStepOf(f)),
-            onSelect: onSelect ? () => onSelect(jid, s.stepCode) : undefined,
+            init: s.stepCode === (jd ? jd.eval.initStep : initStepOf(flow)),
+            // Bước đã bỏ chỉ để nhìn, không bấm được (bản này không còn bước đó)
+            onSelect: onSelect && !delSteps.has(s.stepCode) ? () => onSelect(jid, s.stepCode) : undefined,
           } satisfies StepData,
           width: NW,
           height: NH,
@@ -274,8 +289,9 @@ export function Pipeline({ mode, flow, journey, selected, onSelect, diff }: Pipe
         const on = used.has(edgeKey(e.fromStep, e.toStep));
         const tgt = jd?.eval.steps[e.toStep]?.status;
         const isNew = !!diff?.newEdges.has(`${e.fromStep}>${e.toStep}`);
-        const isSel = !!selStep && (e.fromStep === selStep || e.toStep === selStep);
-        const mapCls = `e-map${isNew ? " e-new" : ""}${isSel ? " e-sel" : ""}`;
+        const isDel = delEdges.has(edgeKey(e.fromStep, e.toStep));
+        const isSel = !isDel && !!selStep && (e.fromStep === selStep || e.toStep === selStep);
+        const mapCls = `e-map${isDel ? " e-del" : isNew ? " e-new" : ""}${isSel ? " e-sel" : ""}`;
         edges.push({
           id: `${jid}:${e.fromStep}>${e.toStep}`,
           source: `${jid}:${e.fromStep}`,
@@ -286,17 +302,22 @@ export function Pipeline({ mode, flow, journey, selected, onSelect, diff }: Pipe
           data: { cx: centerX(e.fromStep, e.toStep) },
           className: mode === "map" ? mapCls : on ? "e-on" : "e-off",
           animated: on && (tgt === "late" || tgt === "run"),
-          zIndex: mode === "map" ? (isSel ? 3 : isNew ? 2 : 1) : on ? 2 : 1,
+          zIndex: mode === "map" ? (isSel ? 3 : isNew ? 2 : isDel ? 0 : 1) : on ? 2 : 1,
           markerEnd:
             mode === "map"
-              ? { type: MarkerType.ArrowClosed, width: 14, height: 14, color: isSel ? "var(--accent)" : isNew ? "var(--ok)" : "var(--muted)" }
+              ? { type: MarkerType.ArrowClosed, width: 14, height: 14, color: isSel ? "var(--accent)" : isNew ? "var(--ok)" : isDel ? "var(--line-strong)" : "var(--muted)" }
               : { type: MarkerType.ArrowClosed, width: 14, height: 14, color: on ? "var(--accent)" : "var(--line-strong)" },
         });
       });
     }
 
+    // Bản đồ luồng có so bản trước: vẽ thêm bước, đường đã bỏ (mờ) để xếp đúng chỗ cũ
+    const ghost =
+      mode === "map" && diff && (diff.removedSteps.length || diff.removedEdges.length)
+        ? { ...flow, steps: [...flow.steps, ...diff.removedSteps], edges: [...flow.edges, ...diff.removedEdges] }
+        : flow;
     // Hành trình con không vẽ chung sơ đồ: khối gọi nó chỉ mang dấu hiệu, danh sách nằm ở khối riêng bên dưới
-    addFlow(flow, journey, 0, 0);
+    addFlow(ghost, journey, 0, 0);
 
     // Khung nội dung, để tự canh zoom và vị trí
     const xs = nodes.map((n) => n.position.x);
@@ -357,26 +378,58 @@ export function Pipeline({ mode, flow, journey, selected, onSelect, diff }: Pipe
 }
 
 export function PipelineLegend({ mode, withDiff }: { mode: "journey" | "map"; withDiff?: boolean }) {
-  if (mode === "map")
-    return (
-      <div className="legend">
-        <span><i className="lg-start" />Bước đầu</span>
-        <span><Icon name="branch" size={13} />Rẽ nhánh</span>
-        {withDiff ? (
-          <>
-            <span><i className="lg-node new" />Bước mới</span>
-            <span><i className="lg-node mod" />Bước sửa</span>
-            <span><i className="lg-edge new" />Đường mới</span>
-          </>
-        ) : null}
-      </div>
-    );
-  return (
-    <div className="legend">
-      <span><i className="lg-path" />Đã đi</span>
-      {(["ok", "partial", "fail", "late", "run", "skip"] as StepStatus[]).map((s) => (
-        <span key={s}><i className={`lg-node s-${s}`} />{STEP_LABEL[s]}</span>
-      ))}
-    </div>
-  );
+  const groups: LegendGroup[] =
+    mode === "map"
+      ? [
+          {
+            title: "Ký hiệu",
+            rows: [
+              { mark: <i className="lg-start" />, label: "Bước đầu", desc: "Nơi luồng bắt đầu" },
+              { mark: <span className="pn-branch"><Icon name="branch" size={12} /></span>, label: "Rẽ nhánh", desc: "Bước có nhiều đường đi tiếp" },
+              { mark: <span className="pn-chip t-plain"><Icon name="clock" size={12} />30s</span>, label: "SLA", desc: "Thời gian tối đa cho riêng bước" },
+              { mark: <i className="lg-path" />, label: "Đường đang chọn", desc: "Đường vào, ra của bước đang chọn" },
+            ],
+          },
+          ...(withDiff
+            ? [
+                {
+                  title: "So với bản trước",
+                  rows: [
+                    { mark: <i className="lg-node new" />, label: "Bước mới", desc: "Bản trước chưa có" },
+                    { mark: <i className="lg-node mod" />, label: "Bước sửa", desc: "Đổi SLA, tên hoặc team" },
+                    { mark: <i className="lg-edge new" />, label: "Đường mới", desc: "Nối mới giữa hai bước" },
+                    { mark: <i className="lg-node del" />, label: "Bước bỏ", desc: "Bản trước có, bản này bỏ" },
+                    { mark: <i className="lg-edge del" />, label: "Đường bỏ", desc: "Bản trước có, bản này bỏ" },
+                  ],
+                },
+              ]
+            : []),
+        ]
+      : [
+          {
+            title: "Trạng thái bước",
+            rows: [
+              { mark: <i className="lg-node s-ok" />, label: "Thành công", desc: "Chạy xong, không lỗi" },
+              { mark: <i className="lg-node s-partial" />, label: "Xong một phần", desc: "Có lần chạy hoặc lời gọi phụ lỗi" },
+              { mark: <i className="lg-node s-fail" />, label: "Lỗi", desc: "Bước trả về lỗi" },
+              { mark: <i className="lg-node s-late" />, label: "Đang kẹt", desc: "Chưa có event, đã quá SLA" },
+              { mark: <i className="lg-node s-run" />, label: "Đang chạy", desc: "Chưa có event, còn trong hạn" },
+              { mark: <i className="lg-node s-skip" />, label: "Không đi qua", desc: "Đi nhánh khác hoặc chưa tới" },
+            ],
+          },
+          {
+            title: "Đường và số trên bước",
+            rows: [
+              { mark: <i className="lg-path" />, label: "Đã đi", desc: "Đường giao dịch đã đi qua" },
+              { mark: <span className="pn-branch"><Icon name="branch" size={12} /></span>, label: "Rẽ nhánh", desc: "Bước có nhiều đường đi tiếp" },
+              { mark: <span className="pn-chip t-ok"><Icon name="check" size={11} />60ms</span>, label: "Trong SLA", desc: "Thời gian chạy chưa vượt hạn" },
+              { mark: <span className="pn-chip t-risk"><Icon name="check" size={11} />3s</span>, label: "Quá SLA", desc: "Đã xong nhưng vượt hạn" },
+              { mark: <span className="pn-chip t-run"><Icon name="loader" size={11} className="spin" />30s</span>, label: "Đang chạy", desc: "Chưa xong, còn trong hạn" },
+              { mark: <span className="pn-chip t-late"><Icon name="loader" size={11} className="spin" />45s</span>, label: "Đang kẹt", desc: "Chưa xong, đã quá hạn" },
+              { mark: <span className="pn-chip t-warn"><Icon name="alert" size={11} />5/6</span>, label: "Xong một phần", desc: "Phần thành công / tổng: lần chạy, hoặc bước + lời gọi phụ" },
+            ],
+          },
+        ];
+
+  return <LegendPopover groups={groups} tip="Bấm vào một bước để xem chi tiết. Luồng dài thì kéo sơ đồ sang ngang." />;
 }

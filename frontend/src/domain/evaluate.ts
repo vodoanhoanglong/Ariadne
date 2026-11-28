@@ -7,7 +7,7 @@
  *  5. Team trạm gãy lấy theo error.component nếu có, không thì component của bước.
  * Mock dùng file này; BE port lại cùng logic.
  */
-import type { Component, FlowVersion, Journey, JourneyEval, OverallStatus, StepEvent, StepState } from "../types";
+import type { Component, FlowVersion, Journey, JourneyDetail, JourneyEval, OverallStatus, StepEvent, StepState } from "../types";
 
 export const ms = (iso: string) => Date.parse(iso);
 export const edgeKey = (a: string, b: string) => `${a}>${b}`;
@@ -52,12 +52,22 @@ export function evaluate(
       const nf = rows.filter((r) => r.status === "FAILED").length;
       const end = Math.max(...rows.map((r) => ms(r.endedAt)));
       const beg = Math.min(...rows.map((r) => ms(r.startedAt)));
+      const soft = rows.some((r) => r.status === "SUCCESS" && !!r.error);
+      // Xong một phần: nhiều lần chạy có lần lỗi, hoặc bước xong nhưng có lời gọi phụ lỗi (lỗi phụ)
+      let parts: StepState["parts"];
+      if (rows.length > 1) parts = { ok: rows.length - nf, total: rows.length };
+      else if (soft) {
+        const c = rows[0].calls;
+        // Phần = chính bước + từng lời gọi phụ. Chưa có số lời gọi thì coi như bước + một lời gọi lỗi
+        parts = c && c.total ? { ok: 1 + c.total - Math.max(c.failed, 1), total: 1 + c.total } : { ok: 1, total: 2 };
+      }
       steps[s.stepCode] = {
         stepCode: s.stepCode,
-        status: nf === 0 ? "ok" : nf === rows.length ? "fail" : "partial",
+        status: nf === rows.length ? "fail" : nf > 0 || soft ? "partial" : "ok",
         events: rows,
         failedCount: nf,
-        softError: rows.some((r) => r.status === "SUCCESS" && !!r.error),
+        softError: soft,
+        parts,
         startedAt: beg,
         endedAt: end,
       };
@@ -90,8 +100,12 @@ export function evaluate(
       };
     }
   }
+  // Hai bước đều có event mà bước trước không ghi nextStep thì coi như đã đi đường nối hai bước đó.
+  // Bước trước đã ghi nextStep thì chỉ tin nextStep (vd Gạch nợ → Xử lý pending, không tô thêm đường thẳng Gạch nợ → Thành công).
   flow.edges.forEach((e) => {
-    if (steps[e.fromStep]?.events.length && steps[e.toStep]?.events.length) used.add(edgeKey(e.fromStep, e.toStep));
+    const fromRows = steps[e.fromStep]?.events ?? [];
+    const decided = fromRows.some((r) => r.nextStep?.length);
+    if (!decided && fromRows.length && steps[e.toStep]?.events.length) used.add(edgeKey(e.fromStep, e.toStep));
   });
 
   return { initStep: init, warnings, steps, usedEdges: [...used], ...verdict(flow, steps, components) };
@@ -115,7 +129,10 @@ export function verdict(
           ? "fail"
           : "ok";
 
-  const brk = ordered.find((s) => ["late", "fail", "partial"].includes(steps[s.stepCode].status));
+  // Điểm gãy: ưu tiên chỗ kẹt / lỗi (sớm nhất theo thứ tự bước), rồi mới tới chỗ xong một phần
+  const brk =
+    ordered.find((s) => ["late", "fail"].includes(steps[s.stepCode].status)) ??
+    ordered.find((s) => steps[s.stepCode].status === "partial");
   let breakPoint: JourneyEval["breakPoint"];
   if (brk) {
     const st = steps[brk.stepCode];
@@ -146,4 +163,29 @@ export function branchTitles(flow: FlowVersion, events: StepEvent[]): string[] {
       });
   });
   return names;
+}
+
+/**
+ * Thời gian thực tế các bước đã chạy: hợp các khoảng [bắt đầu, kết thúc] của những bước đã có event.
+ * Không tính bước chưa có event (đang chạy, quá SLA) và khoảng chờ giữa các bước; bước chạy chồng nhau chỉ tính một lần.
+ * Bước không chồng nhau thì bằng đúng tổng các dòng trong khối Thời gian từng bước.
+ */
+export function runTime(jd: JourneyDetail): { ran: number; live: boolean } {
+  const live = jd.eval.overall === "late" || jd.eval.overall === "run";
+  const spans = Object.values(jd.eval.steps)
+    .filter((x) => x.startedAt !== undefined && x.endedAt !== undefined)
+    .map((x) => [x.startedAt!, x.endedAt!] as [number, number])
+    .sort((a, b) => a[0] - b[0]);
+  let ran = 0;
+  let curA = 0;
+  let curB = -Infinity;
+  for (const [a, b] of spans) {
+    if (a > curB) {
+      if (curB > curA) ran += curB - curA;
+      curA = a;
+      curB = b;
+    } else curB = Math.max(curB, b);
+  }
+  if (curB > curA) ran += curB - curA;
+  return { ran, live };
 }

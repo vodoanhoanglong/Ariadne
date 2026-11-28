@@ -63,9 +63,9 @@ export interface FlowVersion {
   name: string;
   ownerTeam: string;
   publishedAt?: string;
-  /** Giờ bắt đầu sớm nhất của các hành trình chỉ khớp version này. Hệ thống tự điền từ event */
+  /** Hiệu lực từ: bằng đúng giờ publish bản này */
   activeFrom?: string;
-  /** Giờ bắt đầu muộn nhất của các hành trình chỉ khớp version này, khi đã có version mới thay hẳn */
+  /** Hiệu lực đến: bằng giờ publish bản kế tiếp, hệ thống tự điền. Trống = đang chạy */
   activeTo?: string;
   /** Version so sánh để tô bước mới */
   baseVersion?: number;
@@ -83,25 +83,12 @@ export interface FlowVersionSummary {
   activeTo?: string;
 }
 
-/**
- * Đang chuyển từ version cũ sang version mới (đã publish, hoặc bản nháp mà service đã deploy).
- * pct: trong windowMin phút qua, bao nhiêu % hành trình đã đi qua chỗ hai version khác nhau thì đi theo version mới.
- */
-export interface FlowSwitch {
-  fromVersion: number;
-  toVersion: number;
-  pct: number;
-  journeys: number;
-  windowMin: number;
-}
-
 export interface FlowSummary {
   flowCode: string;
   name: string;
   ownerTeam: string;
   description?: string;
   versions: FlowVersionSummary[];
-  switching?: FlowSwitch;
 }
 
 export interface CatalogSnapshot {
@@ -134,6 +121,8 @@ export interface StepEvent {
   error?: StepError;
   extra?: Record<string, string | number | boolean>;
   traceId?: string;
+  /** Đếm lời gọi phụ trong trace của event này (BE tính từ tracing), để ra "x/y" khi có lời gọi phụ lỗi */
+  calls?: { total: number; failed: number };
 }
 
 /** Một dòng bảng journey (event isInit) */
@@ -152,7 +141,12 @@ export interface TraceCall {
   purpose: string;
   ok: boolean;
   ms: number;
-  error?: string;
+  /** Lời gọi lỗi: mã lỗi và nội dung (error desc) do service được gọi trả về. Lời gọi lỗi nào cũng có */
+  error?: { code: string; message: string };
+  /** Team phụ trách service được gọi (BE tra từ catalog) */
+  teamCode?: string;
+  /** Lời gọi thuộc lần chạy có TID này (bước chạy nhiều lần, mỗi TID một lời gọi) */
+  tid?: string;
 }
 
 /* ---------- View: đã tính lúc xem ---------- */
@@ -165,8 +159,14 @@ export interface StepState {
   status: StepStatus;
   events: StepEvent[];
   failedCount: number;
-  /** Có event SUCCESS mang error (lỗi phụ) */
+  /** Có event SUCCESS mang error (lỗi phụ: bước vẫn xong nhưng có lời gọi phụ lỗi / không phản hồi) */
   softError: boolean;
+  /**
+   * "Xong một phần": số phần thành công / tổng số phần.
+   *  - Bước chạy nhiều lần (mỗi TID một lần): phần = mỗi lần chạy.
+   *  - Bước một lần có lỗi phụ: phần = chính bước đó + từng lời gọi phụ.
+   */
+  parts?: { ok: number; total: number };
   startedAt?: number;
   endedAt?: number;
   /** Bước chưa có event: mốc bắt đầu chờ và hạn SLA */
@@ -195,17 +195,11 @@ export interface JourneyEval {
 }
 
 /**
- * Version của hành trình, API suy ra lúc xem (event không mang version):
- *  - single: chỉ một version đang chạy vào lúc hành trình bắt đầu
- *  - evidence: đang chuyển version, event của hành trình chỉ khớp một bản
- *  - unsure: đang chuyển version, hành trình dừng ngay chỗ hai bản khác nhau nên khớp cả hai
- *  - mismatch: event không khớp version nào, hiển thị theo bản mới nhất
+ * Version của hành trình: bản có khoảng hiệu lực [activeFrom, activeTo) chứa giờ bắt đầu hành trình.
+ * Chỉ theo thời gian, không đoán từ event, nên mỗi hành trình luôn thuộc đúng một version (xem domain/version.ts).
  */
 export interface VersionMatch {
-  kind: "single" | "evidence" | "unsure" | "mismatch";
   version: number;
-  /** Các version còn khả năng (khi unsure), kèm bước đang chờ theo từng bản */
-  alternatives?: { version: number; waiting: { stepCode: string; title: string }[] }[];
 }
 
 export interface JourneySummary {

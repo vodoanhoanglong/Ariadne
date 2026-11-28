@@ -1,12 +1,16 @@
 /*
  * Thời gian từng bước, đo theo ngưỡng SLA của chính bước đó (không dùng chung một trục giờ):
  *  thanh dài từ 0 tới 2× SLA, vạch giữa là hạn SLA. Thanh vượt vạch = chậm hơn SLA; chạm mép phải = chậm gấp đôi trở lên.
- *  Bước chưa có event: thanh sọc, tính từ lúc bước trước xong tới giờ xem; quá SLA thì sọc đỏ. Cột "Thực tế" có chấm nhấp nháy = đang chạy.
+ *  Màu chỉ có hai: xanh là trong SLA, đỏ là quá SLA (kể cả bước đang chạy, bước lỗi).
+ *  Bước chưa có event: tính từ lúc bước trước xong tới giờ xem, cột "Thực tế" có chấm nhấp nháy = số còn đang đếm.
  */
 import type { JourneyDetail } from "../types";
 import { fmtDur } from "../lib/format";
+import { LegendPopover, type LegendGroup } from "./LegendPopover";
+import { Icon } from "./Icon";
 
-type Tone = "ok" | "over" | "fail" | "wait" | "late";
+// Màu theo SLA chỉ có hai: trong SLA và quá SLA. Bước đang chạy hay bước lỗi cũng tô theo đúng quy tắc này.
+type Tone = "ok" | "over";
 
 export function Waterfall({ jd, selected, onSelect }: { jd: JourneyDetail; selected?: string; onSelect: (step: string) => void }) {
   const now = jd.evaluatedAt;
@@ -17,16 +21,7 @@ export function Waterfall({ jd, selected, onSelect }: { jd: JourneyDetail; selec
       const x = jd.eval.steps[s.stepCode];
       const waiting = x.startedAt === undefined;
       const ms = waiting ? now - (x.waitingSince ?? now) : x.endedAt! - x.startedAt!;
-      // Cùng quy tắc với thanh SLA trong khung Kết quả: đang chạy mà quá SLA là đỏ
-      const tone: Tone = waiting
-        ? ms > s.slaMs
-          ? "late"
-          : "wait"
-        : x.status === "fail"
-          ? "fail"
-          : ms > s.slaMs
-            ? "over"
-            : "ok";
+      const tone: Tone = ms > s.slaMs ? "over" : "ok";
       return { s, ms, tone, waiting, ratio: ms / s.slaMs };
     });
 
@@ -42,7 +37,7 @@ export function Waterfall({ jd, selected, onSelect }: { jd: JourneyDetail; selec
         <span className="r">Thực tế</span>
         <span className="r">SLA</span>
       </div>
-      {rows.map(({ s, ms, tone, ratio }) => (
+      {rows.map(({ s, ms, tone, ratio, waiting }) => (
         <button
           type="button"
           key={s.stepCode}
@@ -56,40 +51,33 @@ export function Waterfall({ jd, selected, onSelect }: { jd: JourneyDetail; selec
             {ratio > 2 ? <span className="gauge-cap" title="Chậm gấp đôi SLA trở lên" /> : null}
           </span>
           <span className="gauge-val r num">
-            {tone === "wait" || tone === "late" ? <span className="live-dot" title="Đang chạy, chưa có event" /> : null}
+            {waiting ? <Icon name="loader" size={13} className="spin live-spin" /> : null}
             {fmtDur(ms)}
           </span>
           <span className="gauge-sla-v r num">{fmtDur(s.slaMs)}</span>
         </button>
       ))}
-      <div className="gauge-legend">
-        <span>
-          <i className="sw t-ok" />
-          Trong SLA
-        </span>
-        <span>
-          <i className="sw t-over" />
-          Chậm hơn SLA
-        </span>
-        <span>
-          <i className="sw t-wait" />
-          Đang chạy
-        </span>
-        <span>
-          <i className="sw t-late" />
-          Đang chạy, đã quá SLA
-        </span>
-        {rows.some((r) => r.tone === "fail") ? (
-          <span>
-            <i className="sw t-fail" />
-            Bước lỗi
-          </span>
-        ) : null}
-        <span>
-          <i className="sw-line" />
-          Hạn SLA
-        </span>
-      </div>
     </div>
   );
+}
+
+/** Chú thích khối Thời gian từng bước, đặt ở góc khối như chú thích sơ đồ */
+export function WaterfallLegend() {
+  const groups: LegendGroup[] = [
+    {
+      title: "Màu thanh",
+      rows: [
+        { mark: <i className="sw t-ok" />, label: "Trong SLA", desc: "Chưa vượt hạn của bước" },
+        { mark: <i className="sw t-over" />, label: "Quá SLA", desc: "Đã vượt hạn của bước" },
+      ],
+    },
+    {
+      title: "Cách đọc",
+      rows: [
+        { mark: <i className="sw-line" />, label: "Hạn SLA", desc: "Vạch giữa thanh; mép phải là gấp đôi SLA" },
+        { mark: <Icon name="loader" size={14} className="spin live-spin" />, label: "Chưa xong", desc: "Chưa có event, số còn đang đếm" },
+      ],
+    },
+  ];
+  return <LegendPopover groups={groups} tip="Bấm vào một dòng để xem chi tiết bước đó." />;
 }
