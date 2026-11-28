@@ -990,7 +990,9 @@ button.gauge-row:hover { background: var(--surface); }
 .tech[open] .tech-chev { transform: rotate(90deg); }
 .tech-title { font-size: 13px; font-weight: 600; }
 .tech-body { border-top: 1px solid var(--line); padding: 14px; display: grid; gap: 16px; background: var(--canvas); }
-.tech-empty { margin: 0; font-size: 12.5px; color: var(--muted); }
+.tech-none { display: grid; justify-items: center; gap: 4px; text-align: center; padding: 28px 16px; border: 1px dashed var(--line-strong); border-radius: var(--r); color: var(--muted); font-size: 12.5px; }
+.tech-none svg { margin-bottom: 4px; opacity: .7; }
+.tech-none b { color: var(--ink); font-size: 13px; font-weight: 600; }
 .ttable { width: 100%; border-collapse: collapse; font-size: 12.5px; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
 .ttable th, .ttable td { padding: 7px 10px; text-align: left; border-bottom: 1px solid var(--line); vertical-align: top; }
 .ttable tr:last-child > * { border-bottom: 0; }

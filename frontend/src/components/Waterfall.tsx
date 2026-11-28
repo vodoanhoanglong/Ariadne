@@ -1,7 +1,7 @@
 /*
  * Thời gian từng bước, đo theo ngưỡng SLA của chính bước đó (không dùng chung một trục giờ):
  *  thanh dài từ 0 tới 2× SLA, vạch giữa là hạn SLA. Thanh vượt vạch = chậm hơn SLA; chạm mép phải = chậm gấp đôi trở lên.
- *  Bước chưa có event: thanh sọc, tính từ lúc bước trước xong tới giờ xem; cột "Thực tế" có icon xoay = đang chạy.
+ *  Bước chưa có event: thanh sọc, tính từ lúc bước trước xong tới giờ xem; quá SLA thì sọc đỏ. Cột "Thực tế" có chấm nhấp nháy = đang chạy.
  */
 import type { JourneyDetail } from "../types";
 import { fmtDur } from "../lib/format";
@@ -17,8 +17,9 @@ export function Waterfall({ jd, selected, onSelect }: { jd: JourneyDetail; selec
       const x = jd.eval.steps[s.stepCode];
       const waiting = x.startedAt === undefined;
       const ms = waiting ? now - (x.waitingSince ?? now) : x.endedAt! - x.startedAt!;
+      // Cùng quy tắc với thanh SLA trong khung Kết quả: đang chạy mà quá SLA là đỏ
       const tone: Tone = waiting
-        ? x.status === "late"
+        ? ms > s.slaMs
           ? "late"
           : "wait"
         : x.status === "fail"

@@ -186,7 +186,8 @@ export function StepPanel({ jd, stepCode, onOpenJourney }: { jd: JourneyDetail; 
 /** Thời gian thực tế so với SLA của bước: "1m 50s / 30s", thanh 0 → 2× SLA, vạch giữa là hạn */
 function SlaMeter({ actual, sla, live, failed }: { actual: number; sla: number; live: boolean; failed?: boolean }) {
   const over = actual > sla;
-  // Bước thất bại: thời gian chỉ để tham khảo, tô trung tính; màu đỏ dành cho hộp lỗi
+  // Bước thất bại: thời gian chỉ để tham khảo, tô trung tính; màu đỏ dành cho hộp lỗi.
+  // Cùng quy tắc với khối Thời gian từng bước: đang chạy mà quá SLA là đỏ.
   const tone = failed ? "neutral" : live ? (over ? "late" : "wait") : over ? "over" : "ok";
   return (
     <span className={`slam t-${tone}`}>
@@ -288,7 +289,7 @@ function TechDetails({ events }: { events: StepEvent[] }) {
             <button type="button" role="tab" aria-selected={tab === "event"} onClick={() => setTab("event")}>
               Dữ liệu event
             </button>
-            <button type="button" role="tab" aria-selected={tab === "trace"} onClick={() => setTab("trace")} disabled={!e.traceId}>
+            <button type="button" role="tab" aria-selected={tab === "trace"} onClick={() => setTab("trace")}>
               Lời gọi phụ
             </button>
           </div>
@@ -315,12 +316,6 @@ function TechDetails({ events }: { events: StepEvent[] }) {
                   <td>{e.tid}</td>
                 </tr>
               ) : null}
-              <tr>
-                <th>started_at → ended_at</th>
-                <td>
-                  {fmtTime(e.startedAt)} → {fmtTime(e.endedAt)}
-                </td>
-              </tr>
               {e.nextStep ? (
                 <tr>
                   <th>next_step</th>
@@ -351,9 +346,21 @@ function TechDetails({ events }: { events: StepEvent[] }) {
           </table>
         ) : e.traceId ? (
           <TraceCalls traceId={e.traceId} />
-        ) : null}
+        ) : (
+          <NoCalls />
+        )}
       </div>
     </details>
+  );
+}
+
+function NoCalls() {
+  return (
+    <div className="tech-none">
+      <Icon name="route" size={20} />
+      <b>Không có lời gọi phụ</b>
+      <span>Bước này không gọi sang service nào khác.</span>
+    </div>
   );
 }
 
@@ -366,7 +373,7 @@ function TraceCalls({ traceId }: { traceId: string }) {
         <Copyable label="trace" value={traceId} />
       </div>
       {loading && !data ? <div className="skeleton-line" /> : null}
-      {data && data.length === 0 ? <p className="tech-empty">Trace không có lời gọi phụ.</p> : null}
+      {data && data.length === 0 ? <NoCalls /> : null}
       {data?.length ? (
         <table className="ttable calls-t">
           <thead>
