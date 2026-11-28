@@ -1,7 +1,7 @@
 /*
  * Chi tiết một bước của hành trình, một panel hai cột:
- *  - "Kết quả": trạng thái, thời gian so với SLA của riêng bước này (thanh đo nhỏ), lúc chạy, mã giao dịch, lỗi.
- *    Bước chạy nhiều lần (mỗi TID một lần) thì liệt kê gọn từng lần.
+ *  - "Kết quả": mỗi thứ một dòng riêng: trạng thái, thời gian so với SLA của riêng bước này, lúc chạy,
+ *    mã giao dịch, mã lỗi, nội dung lỗi, lỗi của ai. Bước chạy nhiều lần (mỗi TID một lần) thì thành bảng các lần chạy.
  *  - "Phụ trách": service, team, PIC, kênh trực.
  *  - "Chi tiết kỹ thuật" (đóng sẵn, cho kỹ sư): dữ liệu event, next_step, lời gọi phụ từ trace.
  */
@@ -34,29 +34,29 @@ export function StepPanel({ jd, stepCode, onOpenJourney }: { jd: JourneyDetail; 
       <div className="sd-head">
         <h3>{step.title}</h3>
         <SetupCode code={step.stepCode} what="bước" />
-        <span className={`sd-state s-${st.status}`}>
-          <i />
-          {label}
-        </span>
       </div>
 
       <section className="sd-box sd-one">
         <div className="sd-col">
           <h4>Kết quả</h4>
           <dl className="sd-rows">
-            {st.status === "skip" ? (
-              <div>
-                <dt>Trạng thái</dt>
-                <dd>
-                  <span>Không đi qua bước này</span>
+            <div>
+              <dt>Trạng thái</dt>
+              <dd>
+                <span className={`sd-state s-${st.status === "ok" && st.softError ? "partial" : st.status}`}>
+                  <i />
+                  {st.status === "skip" ? "Không đi qua bước này" : label}
+                </span>
+                {st.status === "ok" && st.softError ? <span className="sd-sub">Có lỗi phụ nhưng bước vẫn xong.</span> : null}
+                {st.status === "skip" ? (
                   <span className="sd-sub">
                     {Object.values(jd.eval.steps).some((x) => x.status === "late" || x.status === "run")
                       ? "Chưa tới lượt: hành trình đang dừng ở bước phía trước."
                       : "Bước rẽ nhánh phía trước đã chọn đường khác."}
                   </span>
-                </dd>
-              </div>
-            ) : null}
+                ) : null}
+              </dd>
+            </div>
             {actual !== undefined ? (
               <div>
                 <dt>Thời gian / SLA</dt>
@@ -97,49 +97,43 @@ export function StepPanel({ jd, stepCode, onOpenJourney }: { jd: JourneyDetail; 
                     </dd>
                   </div>
                 ) : null}
-                {one.error ? (
-                  <div>
-                    <dt>Lỗi</dt>
-                    <dd>
-                      <ErrorBox e={one} />
-                    </dd>
-                  </div>
-                ) : null}
+                {one.error ? <ErrorRows e={one} /> : null}
               </>
             ) : null}
             {many ? (
-              <div>
+              <div className="sd-wide">
                 <dt>Các lần chạy</dt>
                 <dd>
-                  <ul className="sd-runs">
-                    {st.events.map((e, i) => (
-                      <RunRow key={i} e={e} />
-                    ))}
-                  </ul>
+                  <RunsTable events={st.events} />
                 </dd>
               </div>
             ) : null}
+            {many ? <RunErrors events={st.events} /> : null}
             {warn.map((w, i) => (
               <div key={i}>
                 <dt>Lưu ý</dt>
                 <dd className="sd-warn">Event lệch catalog: {w.message}. Bước này bị bỏ qua khi tính đường đi.</dd>
               </div>
             ))}
+            {kids.length ? (
+              <div>
+                <dt>Hành trình con</dt>
+                <dd>
+                  {kids.map((k) => (
+                    <button type="button" key={k.journey.journeyId} className="sd-kid" onClick={() => onOpenJourney(k.journey.journeyId)}>
+                      <Icon name="layers" size={14} />
+                      <span>{k.flow.name}</span>
+                      <span className={`sd-state s-${k.eval.overall}`}>
+                        <i />
+                        {OVERALL_LABEL[k.eval.overall as keyof typeof OVERALL_LABEL]}
+                      </span>
+                      <Icon name="next" size={14} />
+                    </button>
+                  ))}
+                </dd>
+              </div>
+            ) : null}
           </dl>
-          {kids.map((k) => (
-            <button type="button" key={k.journey.journeyId} className="kid-link" onClick={() => onOpenJourney(k.journey.journeyId)}>
-              <Icon name="layers" size={15} />
-              <span>
-                <span className="sd-sub">Hành trình con</span>
-                <b>{k.flow.name}</b>
-              </span>
-              <span className={`sd-state s-${k.eval.overall}`}>
-                <i />
-                {OVERALL_LABEL[k.eval.overall as keyof typeof OVERALL_LABEL]}
-              </span>
-              <Icon name="next" size={15} />
-            </button>
-          ))}
         </div>
 
         <div className="sd-col">
@@ -205,50 +199,118 @@ function SlaMeter({ actual, sla, live, failed }: { actual: number; sla: number; 
   );
 }
 
-/** Lỗi: nội dung, mã lỗi, lỗi của ai */
-function ErrorBox({ e }: { e: StepEvent }) {
-  const { comp, teamOfComp } = useCatalog();
+/** Lỗi của một lần chạy, mỗi thứ một dòng: mã lỗi, nội dung, lỗi của ai */
+function ErrorRows({ e }: { e: StepEvent }) {
   const err = e.error!;
-  const errComp = err.component ? comp(err.component) : undefined;
-  const errTeam = err.component ? teamOfComp(err.component) : undefined;
+  const soft = e.status === "SUCCESS";
   return (
-    <div className={`sd-err${e.status === "SUCCESS" ? " soft" : ""}`}>
-      <p>
-        {e.status === "SUCCESS" ? <span className="sd-err-k">Lỗi phụ, bước vẫn xong</span> : null}
-        {err.message}
-      </p>
-      <div className="sd-err-meta">
-        <span>
-          <span className="sd-k">Mã lỗi</span>
-          <code className="code-tag">{err.code}</code>
-        </span>
-        {errTeam || errComp ? (
-          <span>
-            <span className="sd-k">Lỗi của</span>
-            {errTeam ? <a href={`#/catalog?tab=teams&team=${errTeam.teamCode}`}>Team {errTeam.name}</a> : <b>{errComp?.external ?? errComp?.name}</b>}
-          </span>
-        ) : null}
+    <>
+      <div>
+        <dt>Mã lỗi</dt>
+        <dd>
+          <code className={`code-tag err-code${soft ? " soft" : ""}`}>{err.code}</code>
+        </dd>
       </div>
+      <div>
+        <dt>Nội dung lỗi</dt>
+        <dd>
+          <span>{err.message}</span>
+        </dd>
+      </div>
+      <ErrOwner e={e} />
+    </>
+  );
+}
+
+function ErrOwner({ e }: { e: StepEvent }) {
+  const { comp, teamOfComp } = useCatalog();
+  const c = e.error?.component;
+  if (!c) return null;
+  const errComp = comp(c);
+  const errTeam = teamOfComp(c);
+  return (
+    <div>
+      <dt>Lỗi của</dt>
+      <dd>{errTeam ? <a href={`#/catalog?tab=teams&team=${errTeam.teamCode}`}>Team {errTeam.name}</a> : <span>{errComp?.external ?? errComp?.name ?? c}</span>}</dd>
     </div>
   );
 }
 
-/** Một lần chạy trong bước nhiều lần: một dòng gọn, lỗi (nếu có) ngay bên dưới */
-function RunRow({ e }: { e: StepEvent }) {
-  const ok = e.status === "SUCCESS";
-  const dur = Date.parse(e.endedAt) - Date.parse(e.startedAt);
+/** Bước chạy nhiều lần (mỗi TID một lần): bảng gọn, mỗi lần một dòng. Nội dung lỗi nằm ở các dòng bên dưới bảng */
+function RunsTable({ events }: { events: StepEvent[] }) {
   return (
-    <li className={`sd-run s-${ok ? (e.error ? "partial" : "ok") : "fail"}`}>
-      <span className="sd-run-line">
-        <span className="sd-state">
-          <i />
-          {ok ? "Thành công" : "Thất bại"}
-        </span>
-        {e.tid ? <SetupCode code={e.tid} what="giao dịch" /> : null}
-        <span className="sd-run-dur num">{fmtDur(dur)}</span>
-      </span>
-      {e.error ? <ErrorBox e={e} /> : null}
-    </li>
+    <div className="sd-runs">
+      <table>
+        <thead>
+          <tr>
+            <th className="c">Lần</th>
+            <th>Trạng thái</th>
+            <th>Mã giao dịch</th>
+            <th>Mã lỗi</th>
+            <th className="r">Thời gian</th>
+          </tr>
+        </thead>
+        <tbody>
+          {events.map((e, i) => {
+            const ok = e.status === "SUCCESS";
+            return (
+              <tr key={i} className={`s-${ok ? (e.error ? "partial" : "ok") : "fail"}`}>
+                <td className="c num muted">{i + 1}</td>
+                <td>
+                  <span className="sd-state">
+                    <i />
+                    {ok ? "Thành công" : "Thất bại"}
+                  </span>
+                </td>
+                <td>{e.tid ? <SetupCode code={e.tid} what="giao dịch" /> : <span className="muted">—</span>}</td>
+                <td>{e.error ? <code className={`code-tag err-code${ok ? " soft" : ""}`}>{e.error.code}</code> : <span className="muted">—</span>}</td>
+                <td className="r num">{fmtDur(Date.parse(e.endedAt) - Date.parse(e.startedAt))}</td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+/** Lỗi của các lần chạy hỏng, cùng kiểu dòng với bước chạy một lần; "Lần N" nối về dòng trong bảng */
+function RunErrors({ events }: { events: StepEvent[] }) {
+  const { comp, teamOfComp } = useCatalog();
+  const bad = events.map((e, i) => ({ e, n: i + 1 })).filter((x) => x.e.error);
+  if (!bad.length) return null;
+  return (
+    <>
+      <div>
+        <dt>Nội dung lỗi</dt>
+        <dd>
+          {bad.map(({ e, n }) => (
+            <span key={n} className="sd-ref-line">
+              <span className="sd-ref">Lần {n}</span>
+              {e.error!.message}
+            </span>
+          ))}
+        </dd>
+      </div>
+      {bad.some((x) => x.e.error!.component) ? (
+        <div>
+          <dt>Lỗi của</dt>
+          <dd>
+            {bad.map(({ e, n }) => {
+              const c = e.error!.component;
+              if (!c) return null;
+              const t = teamOfComp(c);
+              return (
+                <span key={n} className="sd-ref-line">
+                  <span className="sd-ref">Lần {n}</span>
+                  {t ? <a href={`#/catalog?tab=teams&team=${t.teamCode}`}>Team {t.name}</a> : <span>{comp(c)?.external ?? comp(c)?.name ?? c}</span>}
+                </span>
+              );
+            })}
+          </dd>
+        </div>
+      ) : null}
+    </>
   );
 }
 
@@ -284,6 +346,7 @@ function TechDetails({ events }: { events: StepEvent[] }) {
         <span className="tech-title">Chi tiết kỹ thuật</span>
       </summary>
       <div className="tech-body">
+        <div className="tech-panel">
         <div className="tech-bar">
           <div className="tech-tabs" role="tablist">
             <button type="button" role="tab" aria-selected={tab === "event"} onClick={() => setTab("event")}>
@@ -294,15 +357,19 @@ function TechDetails({ events }: { events: StepEvent[] }) {
             </button>
           </div>
           {events.length > 1 ? (
-            <div className="tech-runs" role="radiogroup" aria-label="Lần chạy">
-              {events.map((x, i) => (
-                <button key={i} type="button" role="radio" aria-checked={run === i} onClick={() => setRun(i)} title={x.tid ? `TID ${x.tid}` : undefined}>
-                  Lần {i + 1}
-                </button>
-              ))}
-            </div>
+            <label className="tech-run">
+              <span>Lần chạy</span>
+              <select value={run} onChange={(ev) => setRun(+ev.target.value)}>
+                {events.map((x, i) => (
+                  <option key={i} value={i}>
+                    {`Lần ${i + 1}${x.tid ? ` · ${x.tid}` : ""} · ${x.status === "SUCCESS" ? "Thành công" : "Thất bại"}`}
+                  </option>
+                ))}
+              </select>
+            </label>
           ) : null}
         </div>
+        <div className="tech-pane">
         {tab === "event" ? (
           <table className="ttable">
             <tbody>
@@ -349,6 +416,8 @@ function TechDetails({ events }: { events: StepEvent[] }) {
         ) : (
           <NoCalls />
         )}
+        </div>
+        </div>
       </div>
     </details>
   );
@@ -369,7 +438,7 @@ function TraceCalls({ traceId }: { traceId: string }) {
   return (
     <div className="tech-trace">
       <div className="tech-trace-head">
-        <span>Các lời gọi phụ trong trace của bước này</span>
+        <span>Các lời gọi phụ trong trace</span>
         <Copyable label="trace" value={traceId} />
       </div>
       {loading && !data ? <div className="skeleton-line" /> : null}

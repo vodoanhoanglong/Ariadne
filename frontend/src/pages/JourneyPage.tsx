@@ -4,7 +4,8 @@
  *     Một dải nói ngay chuyện chính: kẹt / lỗi ở bước nào, team nào lo; hoặc đã xong.
  *     Đặt cạnh kết luận của agent trên cùng một hàng: hai thứ người xem nhìn đầu tiên.
  *  2. Đường đi trên sơ đồ; bấm một bước để xem chi tiết ngay bên dưới.
- *  3. Thời gian từng bước ở cuối trang.
+ *  3. Hành trình con (nếu có) ở khối riêng, không vẽ chung sơ đồ: mỗi dòng một hành trình, bấm để mở.
+ *  4. Thời gian từng bước ở cuối trang.
  */
 import { useCallback, useEffect, useState } from "react";
 import { api } from "../api/client";
@@ -20,19 +21,18 @@ import { SetupCode } from "../components/SetupCode";
 
 export function JourneyPage({ id, step }: { id: string; step?: string }) {
   const { data: jd, error, loading } = useAsync(() => api.getJourney(id), [id]);
-  const [sel, setSel] = useState<{ jid: string; step: string } | null>(null);
+  const [sel, setSel] = useState<string | null>(null);
 
   useEffect(() => {
     if (!jd) return;
     const running = Object.values(jd.eval.steps).find((x) => x.status === "run")?.stepCode;
-    setSel({ jid: jd.journey.journeyId, step: step ?? jd.eval.breakPoint?.stepCode ?? running ?? jd.eval.initStep });
+    setSel(step ?? jd.eval.breakPoint?.stepCode ?? running ?? jd.eval.initStep);
   }, [jd, step]);
 
-  const onSelect = useCallback((jid: string, s: string) => setSel({ jid, step: s }), []);
+  const onSelect = useCallback((_jid: string, s: string) => setSel(s), []);
   const onOpen = useCallback((jid: string) => go(journeyHref(jid)), []);
   const showStep = (s: string) => {
-    if (!jd) return;
-    setSel({ jid: jd.journey.journeyId, step: s });
+    setSel(s);
     setTimeout(() => document.querySelector(".sdetail")?.scrollIntoView({ behavior: "smooth", block: "start" }), 50);
   };
 
@@ -52,8 +52,7 @@ export function JourneyPage({ id, step }: { id: string; step?: string }) {
       </div>
     );
 
-  const panelJd = sel && sel.jid !== jd.journey.journeyId ? jd.children.find((c) => c.journey.journeyId === sel.jid) ?? jd : jd;
-  const selStep = sel?.jid === panelJd.journey.journeyId ? sel.step : panelJd.eval.initStep;
+  const selStep = sel ?? jd.eval.initStep;
 
   return (
     <div className="page wide map-page">
@@ -72,24 +71,20 @@ export function JourneyPage({ id, step }: { id: string; step?: string }) {
           mode="journey"
           flow={jd.flow}
           journey={jd}
-          selected={sel ? `${sel.jid}:${sel.step}` : undefined}
+          selected={`${jd.journey.journeyId}:${selStep}`}
           onSelect={onSelect}
-          onOpenJourney={onOpen}
         />
         <p className="map-tip">Bấm vào một bước để xem chi tiết. Luồng dài thì kéo sơ đồ sang ngang.</p>
-        {panelJd !== jd ? (
-          <div className="panel-ctx">
-            <Icon name="layers" size={14} /> Bước trong hành trình con <b>{panelJd.flow.name}</b>
-          </div>
-        ) : null}
-        <StepPanel jd={panelJd} stepCode={selStep} onOpenJourney={onOpen} />
+        <StepPanel jd={jd} stepCode={selStep} onOpenJourney={onOpen} />
       </section>
+
+      {jd.children.length ? <ChildJourneys jd={jd} /> : null}
 
       <section className="card jtime">
         <div className="card-head">
           <h2>Thời gian từng bước</h2>
         </div>
-        <Waterfall jd={jd} selected={panelJd === jd ? selStep : undefined} onSelect={showStep} />
+        <Waterfall jd={jd} selected={selStep} onSelect={showStep} />
       </section>
     </div>
   );
@@ -187,6 +182,54 @@ function Header({ jd, onShowStep }: { jd: JourneyDetail; onShowStep: (s: string)
         ) : null}
         <VersionNote jd={jd} />
       </div>
+    </section>
+  );
+}
+
+/** Hành trình con: khối riêng dưới sơ đồ. Mỗi dòng: luồng nào, gọi từ bước nào, tình trạng, lúc nào, bao lâu */
+function ChildJourneys({ jd }: { jd: JourneyDetail }) {
+  return (
+    <section className="card jkids">
+      <div className="card-head">
+        <h2>Hành trình con</h2>
+        <span className="scount">{jd.children.length}</span>
+      </div>
+      <div className="jkid jkid-head" aria-hidden="true">
+        <span>Luồng</span>
+        <span>Gọi từ bước</span>
+        <span>Tình trạng</span>
+        <span>Bắt đầu</span>
+        <span className="r">Thời gian</span>
+        <span />
+      </div>
+      {jd.children.map((c) => {
+        const from = jd.flow.steps.find((s) => s.stepCode === c.journey.parentStepCode);
+        const start = Date.parse(c.journey.startedAt);
+        const live = c.eval.overall === "late" || c.eval.overall === "run";
+        const end = live || !c.events.length ? c.evaluatedAt : Math.max(...c.events.map((e) => Date.parse(e.endedAt)));
+        return (
+          <a key={c.journey.journeyId} className={`jkid s-${c.eval.overall}`} href={journeyHref(c.journey.journeyId)}>
+            <span className="jkid-flow">
+              <Icon name="layers" size={15} />
+              <b>{c.flow.name}</b>
+              <code className="code-tag">{c.flow.flowCode}</code>
+            </span>
+            <span className="jkid-from">{from?.title ?? c.journey.parentStepCode}</span>
+            <span className="sstat">
+              <i />
+              {OVERALL_LABEL[c.eval.overall as keyof typeof OVERALL_LABEL]}
+            </span>
+            <span className="num">{fmtTime(start)}</span>
+            <span className="r num">
+              {live ? <span className="live-dot" /> : null}
+              {fmtDur(end - start)}
+            </span>
+            <span className="srow-chev">
+              <Icon name="next" size={16} />
+            </span>
+          </a>
+        );
+      })}
     </section>
   );
 }

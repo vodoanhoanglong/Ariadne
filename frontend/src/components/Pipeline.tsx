@@ -1,6 +1,6 @@
 /*
  * Pipeline: đồ thị bước vẽ trái → phải bằng React Flow.
- *  - mode "journey": tô trạng thái từng trạm, nét hồng là đường đã đi, hành trình con lồng dưới trạm đã gọi nó.
+ *  - mode "journey": tô trạng thái từng trạm, nét hồng là đường đã đi. Trạm gọi hành trình con chỉ mang dấu hiệu; hành trình con nằm ở khối riêng.
  *  - mode "map": bản đồ luồng của một version. Khối to hơn: tên, mã bước, SLA, team.
  *    Tô bước mới, bước sửa, đường mới so với version gốc; tô đường ra vào của bước đang chọn.
  *  - Đường nối gấp khúc, chỗ rẽ đặt ở khe giữa hai cột và chọn làn trống, để không cắt qua khối.
@@ -25,7 +25,7 @@ import "@xyflow/react/dist/style.css";
 import type { FlowVersion, JourneyDetail, StepStatus } from "../types";
 import { layoutFlow } from "../lib/layout";
 import { edgeKey, initStepOf, outEdges } from "../domain/evaluate";
-import { fmtDur, OVERALL_LABEL, STEP_LABEL } from "../lib/format";
+import { fmtDur, STEP_LABEL } from "../lib/format";
 import { useCatalog, useWidth } from "../lib/hooks";
 import { Icon } from "./Icon";
 import { STATUS_ICON } from "./Status";
@@ -52,13 +52,7 @@ interface StepData extends Record<string, unknown> {
   init: boolean;
   onSelect?: () => void;
 }
-interface FrameData extends Record<string, unknown> {
-  title: string;
-  status: StepStatus;
-  onOpen?: () => void;
-}
 type StepNodeT = Node<StepData, "step">;
-type FrameNodeT = Node<FrameData, "frame">;
 
 /** Khối của bản đồ luồng: tên + rẽ nhánh / mã bước + SLA / team */
 /**
@@ -111,7 +105,6 @@ const StepNode = memo(function StepNode({ data }: NodeProps<StepNodeT>) {
         </button>
         {data.badge ? <span className={`pbadge t-${data.badge.tone}`}>{data.badge.text}</span> : null}
         <Handle type="source" position={Position.Right} id="r" className="h-hidden" isConnectable={false} />
-        <Handle type="source" position={Position.Bottom} id="b" className="h-hidden" isConnectable={false} />
       </>
     );
   const plain = st === "plain" || st === "new" || st === "mod";
@@ -141,32 +134,7 @@ const StepNode = memo(function StepNode({ data }: NodeProps<StepNodeT>) {
       </button>
       {data.badge ? <span className={`pbadge t-${data.badge.tone}`}>{data.badge.text}</span> : null}
       <Handle type="source" position={Position.Right} id="r" className="h-hidden" isConnectable={false} />
-      <Handle type="source" position={Position.Bottom} id="b" className="h-hidden" isConnectable={false} />
     </>
-  );
-});
-
-const FrameNode = memo(function FrameNode({ data }: NodeProps<FrameNodeT>) {
-  return (
-    <div className={`pframe s-${data.status}`}>
-      <Handle type="target" position={Position.Top} id="t" className="h-hidden" isConnectable={false} />
-      <div className="pframe-head">
-        <span className="pframe-title">
-          <Icon name="layers" size={13} />
-          <span className="pframe-k">Hành trình con</span>
-          <b>{data.title}</b>
-          <span className={`pframe-st s-${data.status}`}>
-            <i />
-            {OVERALL_LABEL[data.status as keyof typeof OVERALL_LABEL]}
-          </span>
-        </span>
-        {data.onOpen ? (
-          <button type="button" className="pframe-open" onClick={data.onOpen}>
-            Mở <Icon name="next" size={12} />
-          </button>
-        ) : null}
-      </div>
-    </div>
   );
 });
 
@@ -185,7 +153,7 @@ function RouteEdge({ sourceX, sourceY, targetX, targetY, sourcePosition, targetP
   return <BaseEdge path={path} markerEnd={markerEnd} style={style} />;
 }
 
-const nodeTypes = { step: StepNode, frame: FrameNode };
+const nodeTypes = { step: StepNode };
 const edgeTypes = { route: RouteEdge };
 
 /** Thay đổi so với version gốc, để tô trên bản đồ */
@@ -203,11 +171,10 @@ export interface PipelineProps {
   /** Bước đang chọn, dạng `${journeyId}:${stepCode}` hoặc stepCode khi mode map */
   selected?: string;
   onSelect?: (journeyId: string, stepCode: string) => void;
-  onOpenJourney?: (journeyId: string) => void;
   diff?: MapDiff;
 }
 
-export function Pipeline({ mode, flow, journey, selected, onSelect, onOpenJourney, diff }: PipelineProps) {
+export function Pipeline({ mode, flow, journey, selected, onSelect, diff }: PipelineProps) {
   const { NW, NH, CW, LH } = DIMS[mode];
   const { teamOfComp, comp, team } = useCatalog();
   const [wrapRef, width] = useWidth<HTMLDivElement>();
@@ -326,52 +293,10 @@ export function Pipeline({ mode, flow, journey, selected, onSelect, onOpenJourne
               : { type: MarkerType.ArrowClosed, width: 14, height: 14, color: on ? "var(--accent)" : "var(--line-strong)" },
         });
       });
-      return pos;
     }
 
-    const pos = addFlow(flow, journey, 0, 0);
-    const { lanes, cols } = layoutFlow(flow);
-    const parentW = (cols - 1) * CW + NW;
-
-    // Hành trình con: lồng dưới trạm đã gọi nó
-    let rowY = lanes * LH + 64;
-    journey?.children.forEach((child) => {
-      const cl = layoutFlow(child.flow);
-      const parentStep = child.journey.parentStepCode ?? "";
-      const pp = pos[parentStep] ?? { col: 0, lane: 0 };
-      const childW = (cl.cols - 1) * CW + NW;
-      // Canh giữa dưới trạm đã gọi, nhưng giữ trong bề ngang của hành trình cha
-      const ox = Math.max(0, Math.min(pp.col * CW + NW / 2 - childW / 2, parentW - childW));
-      const oy = rowY + 40;
-      nodes.push({
-        id: `frame:${child.journey.journeyId}`,
-        type: "frame",
-        position: { x: ox - 20, y: rowY },
-        data: {
-          title: child.flow.name,
-          status: child.eval.overall,
-          onOpen: onOpenJourney ? () => onOpenJourney(child.journey.journeyId) : undefined,
-        } satisfies FrameData,
-        style: { width: childW + 40, height: cl.lanes * LH - (LH - NH) + 64 },
-        width: childW + 40,
-        height: cl.lanes * LH - (LH - NH) + 64,
-        draggable: false,
-        selectable: false,
-        connectable: false,
-        zIndex: -1,
-      });
-      addFlow(child.flow, child, ox, oy);
-      edges.push({
-        id: `link:${child.journey.journeyId}`,
-        source: `${journey.journey.journeyId}:${parentStep}`,
-        sourceHandle: "b",
-        target: `frame:${child.journey.journeyId}`,
-        targetHandle: "t",
-        className: "e-child",
-        type: "smoothstep",
-      });
-      rowY = oy + cl.lanes * LH + 40;
-    });
+    // Hành trình con không vẽ chung sơ đồ: khối gọi nó chỉ mang dấu hiệu, danh sách nằm ở khối riêng bên dưới
+    addFlow(flow, journey, 0, 0);
 
     // Khung nội dung, để tự canh zoom và vị trí
     const xs = nodes.map((n) => n.position.x);
@@ -380,7 +305,7 @@ export function Pipeline({ mode, flow, journey, selected, onSelect, onOpenJourne
     const y2 = nodes.map((n) => n.position.y + (n.height ?? NH));
     const box = { minX: Math.min(...xs), minY: Math.min(...ys) - 12, maxX: Math.max(...x2) + 8, maxY: Math.max(...y2) };
     return { nodes, edges, box };
-  }, [flow, journey, selected, mode, diff, onSelect, onOpenJourney, team, teamOfComp, comp, NW, NH, CW, LH]);
+  }, [flow, journey, selected, mode, diff, onSelect, team, teamOfComp, comp, NW, NH, CW, LH]);
 
   // Zoom vừa bề ngang; nếu luồng dài thì giữ chữ đọc được và canh vào bước đang chọn
   const { box } = built;
