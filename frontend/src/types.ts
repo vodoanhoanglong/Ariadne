@@ -123,7 +123,7 @@ export interface StepEvent {
   extra?: Record<string, unknown>;
   /** Chỉ để team service tự tra log bên họ; Ariadne không đọc tracing */
   traceId?: string;
-  /** Cột calls (JSON): lời gọi phụ của lần chạy này, service gửi kèm event. Dùng cho tab Lời gọi phụ và "x/y" khi có lời gọi lỗi */
+  /** Cột calls (JSON): lời gọi phụ của lần chạy này, service gửi kèm event. Dùng cho tab Gọi bên khác và "x/y" khi có lời gọi lỗi */
   calls?: StepCall[];
 }
 

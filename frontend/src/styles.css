@@ -1159,5 +1159,10 @@ a.jparent:hover .jparent-back { color: var(--ink); border-color: var(--line-stro
 .retry-list .ttable thead th { white-space: nowrap; }
 .hint-tip { background: var(--surface); }
 .hint-tip::after { background: var(--surface); }
-.side-foot { margin-top: auto; padding: 12px 10px 4px; border-top: 1px dashed var(--line); }
+.side-foot { margin-top: auto; padding: 12px 4px 4px 10px; border-top: 1px dashed var(--line); display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .side-team { font-size: 13px; font-weight: 600; color: var(--muted); letter-spacing: .02em; }
+.side-docs { display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 99px; font-size: 12.5px; font-weight: 600; color: var(--accent-ink); background: var(--accent-soft); border: 1px solid var(--accent-line); text-decoration: none; white-space: nowrap; animation: docs-pulse 2.4s ease-in-out 3; }
+.side-docs:hover { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.side-docs:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@keyframes docs-pulse { 0%, 100% { box-shadow: 0 0 0 0 transparent; } 50% { box-shadow: 0 0 0 5px color-mix(in srgb, var(--accent) 22%, transparent); } }
+@media (prefers-reduced-motion: reduce) { .side-docs { animation: none; } }

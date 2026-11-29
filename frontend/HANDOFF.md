@@ -5,7 +5,8 @@ Tài liệu này để một phiên làm việc mới (người hoặc Claude) n
 
 - Repo: `vodoanhoanglong/ariadne`, thư mục `frontend/`
 - Branch: `claude/group-run-errors`, tách từ `main` tại `f4d91e0`
-- Bản demo đang chạy (mock data, link nộp bài): https://ariadne-drab.vercel.app (Vercel project `ariadne`, deploy từ `frontend/`)
+- Bản demo đang chạy (mock data, link nộp bài): https://ariadne-drab.vercel.app. Vercel project `ariadne`, Root Directory = `frontend`, nối GitHub: **push lên `main` là tự deploy production**. Không chạy `vercel deploy` trong `frontend/` (Vercel sẽ tìm `frontend/frontend`); deploy tay thì chạy ở gốc repo.
+- Tài liệu hệ thống cho team / BTC: https://ariadne-drab.vercel.app/tai-lieu.html. Nguồn `docs/tai-lieu.html`; sửa xong chạy `sh docs/build-tai-lieu.sh` để chép sang `frontend/public/tai-lieu.html`. Sidebar: tên đội + nút Tài liệu ở cuối menu trái.
 - BE: khung ở `backend/` (Docker Compose Postgres + StarRocks + API Node), **chưa cài đặt route, chưa chạy thử**. Bản nộp TechDay chỉ dùng mock. Xem `backend/README.md`
 - Người dùng mục tiêu: non-tech, high level. Nguyên tắc chung: **tinh gọn, đồng nhất, ít chữ**; cùng một khái niệm thì cùng một chữ, cùng một kiểu ở mọi chỗ.
 
@@ -16,7 +17,7 @@ cd frontend
 npm ci
 npm run dev                  # http://localhost:5173
 npx tsc -b --noEmit          # typecheck
-npx vite build --base=./     # build tĩnh (dùng --base=./ khi đăng lên artifact)
+npm run build                # typecheck + build ra dist/ (Vercel chạy lệnh này)
 ```
 
 `npx tsc -b` ghi đè `frontend/tsconfig.tsbuildinfo` (file đang được track). Không commit thay đổi của file đó: `git checkout -- frontend/tsconfig.tsbuildinfo`.

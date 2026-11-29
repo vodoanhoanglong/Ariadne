@@ -1,5 +1,5 @@
 /*
- * Tính trạng thái hành trình lúc xem, đúng cách API sẽ tính (tab Kiến trúc):
+ * Tính trạng thái hành trình lúc xem, đúng cách API sẽ tính (xem docs/tai-lieu.html):
  *  1. Lấy bước và cạnh của version đã suy ra cho hành trình (domain/version.ts).
  *  2. Service chỉ gửi step_code của mình (không có next_step). Đường đã đi được ghép từ event:
  *     mỗi bước có event nối về bước trước có event gần nhất theo cạnh (bước trước xong muộn nhất, trước lúc bước này bắt đầu).

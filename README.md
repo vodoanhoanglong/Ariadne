@@ -10,6 +10,8 @@ Ariadne ghép sự kiện của nhiều team thành **hành trình của từng 
 
 **https://ariadne-drab.vercel.app** — mở trên trình duyệt, không cần đăng nhập, không cần tài khoản dùng thử.
 
+**Tài liệu hệ thống**: https://ariadne-drab.vercel.app/tai-lieu.html (nút **Tài liệu** cạnh tên đội, cuối menu trái): sản phẩm làm gì, kiến trúc, ERD, trạng thái và thứ tự ưu tiên, các case của khối Chi tiết, ca mẫu có link mở thẳng.
+
 Sản phẩm chạy bằng dữ liệu giả lập (mock) dựng sẵn trong trình duyệt. Giờ demo cố định `25/11/2026 10:44:00` để các ca "quá SLA" luôn tái hiện được. Ca mẫu để tra thử: mục **Ca mẫu** trong [frontend/README.md](frontend/README.md).
 
 | Tra | Thấy gì |
@@ -24,6 +26,7 @@ Sản phẩm chạy bằng dữ liệu giả lập (mock) dựng sẵn trong tr�
 | Thư mục | Nội dung |
 |---|---|
 | `frontend/` | **Sản phẩm nộp bài** (bản trên link). React + Vite, chạy bằng mock data, nối BE qua `VITE_API_BASE`. Hướng dẫn: [frontend/README.md](frontend/README.md); bối cảnh và các quyết định thiết kế: [frontend/HANDOFF.md](frontend/HANDOFF.md) |
+| `docs/` | `tai-lieu.html` (nguồn trang Tài liệu; `sh docs/build-tai-lieu.sh` chép sang `frontend/public/`), `huong-dan-su-dung.pdf` (hướng dẫn 1 trang A4, nguồn `huong-dan-su-dung.html`) |
 | `backend/` | **Khung BE** để mở rộng sau: Docker Compose (Postgres catalog, StarRocks runtime, API Node + TypeScript), schema, khai báo đủ route FE gọi. **Chưa chạy thử, các route trả 501**; bản nộp lần này không dùng BE. Xem [backend/README.md](backend/README.md) |
 | `src/`, `web/`, `catalog/`, `test/` | Prototype đầu của đội (collector, simulator, agent bằng Node.js). Không nằm trong link sản phẩm, giữ lại để tham khảo cách nhận và ghép sự kiện |
 
@@ -35,6 +38,8 @@ npm install
 npm run dev          # http://localhost:5173
 npm run build        # typecheck + build ra frontend/dist/
 ```
+
+Deploy: push lên `main` là Vercel tự build và đưa lên production (project `ariadne`, Root Directory = `frontend`).
 
 ## Prototype collector (Node.js)
 

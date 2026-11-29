@@ -16,6 +16,7 @@ npm run build        # typecheck + build ra dist/
 | `#/search` | Tra cứu theo `agent_id`, TID, `journey_id` + khoảng ngày (bắt buộc) | 01, 02 |
 | `#/journey/:id?step=` | Hành trình: điểm gãy, pipeline có hành trình con lồng bên dưới, chi tiết trạm, agent, thời gian từng trạm | 01–08 |
 | `#/flows/:code/:ver` | Bản đồ luồng (trang chi tiết, mở từ Catalog › Luồng hoặc từ hành trình): bản đang chạy, thay đổi so với bản trước (bước mới, sửa, bỏ), nhắc thời điểm publish khi xem bản nháp | 09, 10 |
+| `/tai-lieu.html` | Tài liệu hệ thống (trang tĩnh, mở từ nút Tài liệu cạnh tên đội cuối menu trái). Nguồn `docs/tai-lieu.html`, chép sang `public/` bằng `sh docs/build-tai-lieu.sh` | – |
 | `#/catalog?tab=&flow=&comp=&team=` | Catalog: luồng (bản đang chạy, các bản kèm hiệu lực, publish); service (nhóm app / dịch vụ / đối tác, mã cấu hình, SDK); team (kênh trực có link, người phụ trách) | 11, 12 |
 
 Giờ demo cố định `25/11/2026 10:44:00` để trạng thái "quá SLA" luôn tái hiện được.

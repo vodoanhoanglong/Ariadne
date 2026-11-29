@@ -64,16 +64,21 @@ export function App() {
                   ) : null}
                 </div>
               ))}
-              {/* Tài liệu cho team: trang tĩnh frontend/public/tai-lieu.html (nguồn ở docs/tai-lieu.html), mở tab mới */}
-              <div className="nav-group">
-                <a href={`${import.meta.env.BASE_URL}tai-lieu.html`} target="_blank" rel="noopener" className="nav-item">
-                  <Icon name="info" size={18} />
-                  <span>Tài liệu</span>
-                </a>
-              </div>
             </nav>
             <div className="side-foot">
               <span className="side-team">꧁ᵀᵉᵃᵐAura꧂</span>
+              {/* Tài liệu hệ thống: trang tĩnh frontend/public/tai-lieu.html (nguồn docs/tai-lieu.html), mở tab mới */}
+              <a
+                className="side-docs"
+                href={`${import.meta.env.BASE_URL}tai-lieu.html`}
+                target="_blank"
+                rel="noopener"
+                title="Tài liệu: kiến trúc, dữ liệu, trạng thái, ca mẫu"
+                aria-label="Mở tài liệu hệ thống"
+              >
+                <Icon name="book" size={16} />
+                <span>Tài liệu</span>
+              </a>
             </div>
           </aside>
           <main className="main">{page}</main>

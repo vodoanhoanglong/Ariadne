@@ -41,15 +41,20 @@ p { margin: 0; max-width: 70ch; }
 a { color: var(--accent-ink); }
 code, .mono { font-family: var(--f-mono); font-size: .86em; }
 code { background: var(--sunk); border-radius: 4px; padding: 1px 5px; }
-.hero { display: grid; gap: 16px; }
+.hero { display: grid; gap: 18px; }
+.why { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.why > div { border: 1px solid var(--line); border-top: 3px solid var(--accent); border-radius: 10px; background: var(--surface); padding: 16px 18px 18px; display: grid; align-content: start; gap: 10px; font-size: 14px; line-height: 1.7; min-width: 0; }
+.why b { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--accent-ink); }
+.why p { color: var(--ink); }
+.why ul { margin: 0; padding-left: 18px; display: grid; gap: 8px; }
 .hero-links { display: flex; flex-wrap: wrap; gap: 10px; }
 .btn { display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border-radius: 8px; font-weight: 600; font-size: 14px; text-decoration: none; border: 1px solid var(--line-strong); color: var(--ink); background: var(--surface); }
 .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
 .btn:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.scope { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.scope { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .scope div { border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; background: var(--surface); font-size: 13.5px; }
 .scope b { display: block; margin-bottom: 2px; font-size: 12px; letter-spacing: .06em; text-transform: uppercase; }
-.scope .s-done b { color: var(--ok); } .scope .s-shell b { color: var(--warn); } .scope .s-later b { color: var(--muted); }
+.scope .s-done { border-color: var(--accent); background: var(--accent-soft); } .scope .s-done b { color: var(--accent-ink); } .scope .s-later { border-style: dashed; } .scope .s-later b { color: var(--muted); }
 .fig { overflow-x: auto; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); padding: 16px; }
 .fig svg { display: block; min-width: 900px; width: 100%; height: auto; }
 .fig svg text { font-family: var(--f-body); fill: var(--ink); }
@@ -79,7 +84,7 @@ td.nw { white-space: nowrap; }
 .prio .gt { color: var(--muted); font-weight: 600; }
 .note { font-size: 13.5px; color: var(--muted); }
 .pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-.box { border: 1px solid var(--line); border-radius: 10px; background: var(--surface); padding: 14px 16px; display: grid; gap: 6px; font-size: 14px; min-width: 0; }
+.box { border: 1px solid var(--line); border-radius: 10px; background: var(--surface); padding: 14px 16px; display: grid; align-content: start; gap: 8px; font-size: 14px; min-width: 0; }
 .box h3 { margin: 0; font-size: 14.5px; }
 .box ul { margin: 0; padding-left: 18px; display: grid; gap: 3px; }
 .banner { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-radius: 8px; font-weight: 600; font-size: 14px; color: var(--c); background: var(--cs); border: 1px solid color-mix(in srgb, var(--c) 35%, transparent); }
@@ -90,10 +95,50 @@ td.nw { white-space: nowrap; }
   .wrap { grid-template-columns: minmax(0, 1fr); gap: 24px; }
   nav.toc { position: static; display: flex; flex-wrap: wrap; gap: 4px; }
   nav.toc b { width: 100%; }
-  .scope, .terms, .pair { grid-template-columns: minmax(0, 1fr); }
+  .scope, .terms, .pair, .why { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 480px) { .term { grid-template-columns: minmax(0, 1fr); gap: 2px; } }
+.status col.c-rank { width: 84px; } .status col.c-name { width: 170px; } .status col.c-map { width: 230px; }
+table.status, table.cases { min-width: 760px; }
+.status td, .cases td { vertical-align: middle; padding: 12px 14px; }
+.rank { display: inline-grid; place-items: center; width: 24px; height: 24px; flex: none; border-radius: 50%; font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--accent-ink); background: var(--accent-soft); }
+.rank.none { color: var(--muted); background: var(--sunk); }
+.cases col.c-grp { width: 128px; } .cases col.c-case { width: 200px; } .cases col.c-data { width: 200px; } .cases col.c-open { width: 150px; }
+.cases td.g { background: var(--sunk); border-right: 1px solid var(--line); vertical-align: top; }
+.cases td.g b { display: block; font-size: 15px; }
+.cases td.g span { font-size: 12.5px; color: var(--muted); }
+.cases tr:not(.grp-end) > td:not(.g) { border-bottom-color: color-mix(in srgb, var(--line) 55%, transparent); }
+.case { display: inline-flex; align-items: center; gap: 10px; font-weight: 600; }
+.opens { display: inline-flex; flex-wrap: wrap; gap: 6px; }
+a.open { display: inline-flex; align-items: center; gap: 4px; padding: 3px 10px; border-radius: 99px; border: 1px solid var(--line-strong); color: var(--accent-ink); font-size: 12.5px; font-weight: 600; text-decoration: none; white-space: nowrap; }
+a.open:hover { background: var(--accent-soft); border-color: var(--accent); }
 .muted { color: var(--muted); }
+.eng { display: inline-flex; align-items: center; gap: 5px; font: 500 11.5px/1 var(--f-mono); color: var(--muted); background: var(--sunk); border: 1px solid var(--line-strong); border-radius: 99px; padding: 4px 9px; vertical-align: middle; letter-spacing: 0; text-transform: none; }
+.eng::before { content: ""; width: 8px; height: 9px; border: 1.5px solid currentColor; border-radius: 4px / 2px; box-sizing: border-box; }
+.erd-more { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+dialog#tables { width: min(920px, calc(100vw - 32px)); max-height: 86vh; padding: 0; border: 1px solid var(--line-strong); border-radius: 14px; background: var(--bg); color: var(--ink); }
+dialog#tables::backdrop { background: rgba(10, 4, 8, .55); }
+.dlg-head { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 20px; background: var(--bg); border-bottom: 1px solid var(--line); }
+.dlg-head h2 { font-size: 18px; }
+.dlg-x { width: 32px; height: 32px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); color: var(--muted); cursor: pointer; font-size: 14px; }
+.dlg-x:hover { color: var(--ink); border-color: var(--line-strong); }
+.dlg-body { padding: 16px 20px 24px; display: grid; gap: 14px; }
+.dlg-sec { margin: 8px 0 0; font-size: 15px; color: var(--ink); display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.dlg-sec > span:not(.eng) { font-size: 13px; font-weight: 400; color: var(--muted); }
+.tcards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.tcard { border: 1px solid var(--line); border-radius: 10px; background: var(--surface); padding: 12px 14px; display: grid; align-content: start; gap: 10px; min-width: 0; }
+.tcard header { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; }
+.tname { font-size: 14px; font-weight: 600; color: var(--accent-ink); background: var(--accent-soft); }
+.tcard header span { font-size: 13px; color: var(--muted); }
+.tcard.wide { grid-column: 1 / -1; }
+.tkv { margin: 0; display: grid; gap: 6px; font-size: 13.5px; }
+.tkv > div { display: grid; grid-template-columns: 68px minmax(0, 1fr); gap: 10px; }
+.tkv dt { color: var(--muted); font-size: 12.5px; padding-top: 1px; }
+.tkv dd { margin: 0; }
+.ex { margin: 0; padding: 10px 12px; border-radius: 8px; background: var(--sunk); font: 12px/1.6 var(--f-mono); color: var(--ink); overflow-x: auto; white-space: pre; }
+.tflow { font-size: 13.5px; padding: 10px 14px; border-radius: 10px; background: var(--sunk); }
+.walk { margin: 0; padding-left: 22px; display: grid; gap: 8px; font-size: 14px; max-width: 78ch; }
+@media (max-width: 720px) { .tcards { grid-template-columns: minmax(0, 1fr); } }
 @media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
 </style>
 
@@ -106,7 +151,6 @@ td.nw { white-space: nowrap; }
   <a href="#du-lieu">Dữ liệu (ERD)</a>
   <a href="#duong-di">Ghép đường đi</a>
   <a href="#trang-thai">Trạng thái</a>
-  <a href="#uu-tien">Ưu tiên hiển thị</a>
   <a href="#chi-tiet">Khối Chi tiết</a>
   <a href="#ca-mau">Ca mẫu</a>
 </nav>
@@ -114,15 +158,19 @@ td.nw { white-space: nowrap; }
 <main>
 <section id="tong-quan" class="hero">
   <h1>Ariadne · <em>Follow the thread</em></h1>
-  <p class="lead">Ghép event của nhiều team thành hành trình của một giao dịch. CS tra một mã là thấy giao dịch đi tới đâu, gãy ở bước nào, do service nào, và báo team nào.</p>
+  <p class="lead">Công cụ tra cứu giao dịch cho CS và các team kỹ thuật. Nhập mã khách hàng hoặc mã giao dịch, Ariadne vẽ lại giao dịch đã đi qua những bước nào, bước nào đang lỗi hoặc kẹt, lỗi do service nào, và team nào cần xử lý.</p>
+  <div class="why">
+    <div><b>Vấn đề</b><p>Một giao dịch đi qua nhiều service của nhiều team. Khi khách khiếu nại, CS không tự biết giao dịch dừng ở đâu nên phải hỏi dev; dev lại dò log từng service. Mất nhiều vòng hỏi qua lại và dễ chuyển nhầm team.</p></div>
+    <div><b>Giải pháp</b><p>Mỗi service gửi một event khi xong bước của mình. Ariadne ghép các event của cùng một giao dịch thành sơ đồ, so với SLA từng bước để biết bước nào đang chạy, kẹt hay lỗi, kèm service gây lỗi và kênh trực của team phụ trách.</p></div>
+    <div><b>Lợi ích</b><ul><li>CS tự trả lời khách: tiền đang ở đâu, cần chờ hay không.</li><li>Báo đúng team ngay lần đầu, có tin nhắn soạn sẵn.</li><li>Dev bớt bị hỏi; team thấy luồng của mình trên cùng một bản vẽ.</li><li>Service chỉ gửi event, không phải mở API.</li></ul></div>
+  </div>
   <div class="hero-links">
     <a class="btn primary" href="https://ariadne-drab.vercel.app" target="_blank" rel="noopener">Mở sản phẩm</a>
     <a class="btn" href="https://ariadne-drab.vercel.app/#/journey/0b7e2c4a-5d1f-4c8e-9a31-6f2d8e1b9f21" target="_blank" rel="noopener">Xem một ca đang kẹt</a>
   </div>
   <div class="scope">
-    <div class="s-done"><b>Đã làm</b>Web Ariadne (tra cứu, hành trình, catalog) chạy bằng mock trong trình duyệt. Đây là bản nộp.</div>
-    <div class="s-shell"><b>Khung</b>Thư mục <code>backend/</code>: Docker Compose Postgres, StarRocks, API. Chưa cài đặt route, chưa chạy thử.</div>
-    <div class="s-later"><b>Giai đoạn sau</b>SDK cho service, Kafka, Routine Load, đăng nhập, agent bằng LLM.</div>
+    <div class="s-done"><b>MVP (bản nộp)</b><span>Web Ariadne: tra cứu, hành trình, catalog, chạy bằng dữ liệu mẫu trong trình duyệt. Kèm khung BE trong <code>backend/</code> (Docker Compose Postgres, StarRocks, API; chưa cài đặt).</span></div>
+    <div class="s-later"><b>Giai đoạn sau</b><span>Cài đặt BE, SDK cho service, Kafka và Routine Load, đăng nhập, agent tóm tắt bằng LLM.</span></div>
   </div>
 </section>
 
@@ -130,48 +178,64 @@ td.nw { white-space: nowrap; }
   <h2>Kiến trúc <small>dữ liệu đi một chiều</small></h2>
   <p>Mỗi service chỉ gửi event của bước mình. Ariadne không gọi API của service nào và không đọc tracing. Mọi phép ghép, tính trạng thái làm lúc xem.</p>
   <div class="fig">
-    <svg viewBox="0 0 960 270" role="img" aria-label="Sơ đồ kiến trúc: service gửi event qua Kafka, Routine Load nạp vào StarRocks, API đọc StarRocks và Postgres catalog, web hiển thị">
+    <svg viewBox="0 0 960 310" role="img" aria-label="Sơ đồ kiến trúc: service gửi event qua hàng đợi Kafka, nạp vào kho event StarRocks, API đọc kho event và catalog Postgres, web hiển thị; bản MVP dùng dữ liệu mẫu thay API">
       <defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1 1L9 5L1 9" fill="none" stroke="var(--muted)" stroke-width="1.6"/></marker></defs>
       <g font-size="13">
-        <rect x="10" y="40" width="140" height="74" rx="10" fill="var(--surface)" stroke="var(--skip)" stroke-width="1.5" stroke-dasharray="2 4"/>
-        <text x="80" y="70" text-anchor="middle" font-weight="600">Service các team</text>
-        <text x="80" y="92" text-anchor="middle" font-size="11.5" fill="var(--muted)" style="fill:var(--muted)">SDK gửi event mỗi bước</text>
-        <rect x="170" y="40" width="140" height="74" rx="10" fill="var(--surface)" stroke="var(--skip)" stroke-width="1.5" stroke-dasharray="2 4"/>
-        <text x="240" y="70" text-anchor="middle" font-weight="600">Kafka</text>
-        <text x="240" y="92" text-anchor="middle" font-size="11.5" style="fill:var(--muted)">topic ariadne.step.v1</text>
-        <rect x="330" y="40" width="140" height="74" rx="10" fill="var(--surface)" stroke="var(--skip)" stroke-width="1.5" stroke-dasharray="2 4"/>
-        <text x="400" y="70" text-anchor="middle" font-weight="600">Routine Load ×2</text>
-        <text x="400" y="92" text-anchor="middle" font-size="11.5" style="fill:var(--muted)">nạp, không cần code</text>
-        <rect x="490" y="40" width="140" height="74" rx="10" fill="var(--surface)" stroke="var(--warn)" stroke-width="1.5" stroke-dasharray="6 4"/>
-        <text x="560" y="70" text-anchor="middle" font-weight="600">StarRocks</text>
-        <text x="560" y="92" text-anchor="middle" font-size="11.5" style="fill:var(--muted)">journey, step_event</text>
-        <rect x="650" y="40" width="140" height="74" rx="10" fill="var(--surface)" stroke="var(--warn)" stroke-width="1.5" stroke-dasharray="6 4"/>
-        <text x="720" y="70" text-anchor="middle" font-weight="600">API</text>
-        <text x="720" y="92" text-anchor="middle" font-size="11.5" style="fill:var(--muted)">tính trạng thái</text>
-        <rect x="810" y="40" width="140" height="74" rx="10" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="1.8"/>
-        <text x="880" y="70" text-anchor="middle" font-weight="600">Web Ariadne</text>
-        <text x="880" y="92" text-anchor="middle" font-size="11.5" style="fill:var(--muted)">CS và team dùng</text>
-        <rect x="650" y="176" width="140" height="74" rx="10" fill="var(--surface)" stroke="var(--warn)" stroke-width="1.5" stroke-dasharray="6 4"/>
-        <text x="720" y="206" text-anchor="middle" font-weight="600">Postgres catalog</text>
-        <text x="720" y="228" text-anchor="middle" font-size="11.5" style="fill:var(--muted)">team, service, luồng</text>
-        <rect x="810" y="176" width="140" height="74" rx="10" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="1.8"/>
-        <text x="880" y="206" text-anchor="middle" font-weight="600">Mock data</text>
-        <text x="880" y="228" text-anchor="middle" font-size="11.5" style="fill:var(--muted)">bản nộp: thay cho API</text>
+        <rect x="10" y="40" width="140" height="92" rx="10" fill="var(--surface)" stroke="var(--skip)" stroke-width="1.5" stroke-dasharray="2 4"/>
+        <text x="80" y="66" text-anchor="middle" font-weight="600">Service các team</text>
+        <rect x="60.5" y="77" width="39" height="18" rx="9" fill="var(--sunk)" stroke="var(--line-strong)"/>
+        <text x="80" y="90" text-anchor="middle" font-size="11" font-family="var(--f-mono)" style="fill:var(--muted)">SDK</text>
+        <text x="80" y="116" text-anchor="middle" font-size="11.5" style="fill:var(--muted)">gửi event mỗi bước</text>
+        <rect x="170" y="40" width="140" height="92" rx="10" fill="var(--surface)" stroke="var(--skip)" stroke-width="1.5" stroke-dasharray="2 4"/>
+        <text x="240" y="66" text-anchor="middle" font-weight="600">Hàng đợi event</text>
+        <rect x="213.5" y="77" width="53" height="18" rx="9" fill="var(--sunk)" stroke="var(--line-strong)"/>
+        <text x="240" y="90" text-anchor="middle" font-size="11" font-family="var(--f-mono)" style="fill:var(--muted)">Kafka</text>
+        <text x="240" y="116" text-anchor="middle" font-size="11.5" style="fill:var(--muted)">topic ariadne.step.v1</text>
+        <rect x="330" y="40" width="140" height="92" rx="10" fill="var(--surface)" stroke="var(--skip)" stroke-width="1.5" stroke-dasharray="2 4"/>
+        <text x="400" y="66" text-anchor="middle" font-weight="600">Nạp dữ liệu</text>
+        <rect x="338.5" y="77" width="123" height="18" rx="9" fill="var(--sunk)" stroke="var(--line-strong)"/>
+        <text x="400" y="90" text-anchor="middle" font-size="11" font-family="var(--f-mono)" style="fill:var(--muted)">Routine Load ×2</text>
+        <text x="400" y="116" text-anchor="middle" font-size="11.5" style="fill:var(--muted)">không cần viết code</text>
+        <rect x="490" y="40" width="140" height="92" rx="10" fill="var(--surface)" stroke="var(--skip)" stroke-width="1.5" stroke-dasharray="2 4"/>
+        <text x="560" y="66" text-anchor="middle" font-weight="600">Kho event</text>
+        <rect x="519.5" y="77" width="81" height="18" rx="9" fill="var(--sunk)" stroke="var(--line-strong)"/>
+        <text x="560" y="90" text-anchor="middle" font-size="11" font-family="var(--f-mono)" style="fill:var(--muted)">StarRocks</text>
+        <text x="560" y="116" text-anchor="middle" font-size="11.5" style="fill:var(--muted)">journey, step_event</text>
+        <rect x="650" y="40" width="140" height="92" rx="10" fill="var(--surface)" stroke="var(--skip)" stroke-width="1.5" stroke-dasharray="2 4"/>
+        <text x="720" y="66" text-anchor="middle" font-weight="600">API</text>
+        <rect x="686.5" y="77" width="67" height="18" rx="9" fill="var(--sunk)" stroke="var(--line-strong)"/>
+        <text x="720" y="90" text-anchor="middle" font-size="11" font-family="var(--f-mono)" style="fill:var(--muted)">Node.js</text>
+        <text x="720" y="116" text-anchor="middle" font-size="11.5" style="fill:var(--muted)">tính trạng thái</text>
+        <rect x="810" y="40" width="140" height="92" rx="10" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="1.8"/>
+        <text x="880" y="66" text-anchor="middle" font-weight="600">Web Ariadne</text>
+        <rect x="853.5" y="77" width="53" height="18" rx="9" fill="var(--sunk)" stroke="var(--line-strong)"/>
+        <text x="880" y="90" text-anchor="middle" font-size="11" font-family="var(--f-mono)" style="fill:var(--muted)">React</text>
+        <text x="880" y="116" text-anchor="middle" font-size="11.5" style="fill:var(--muted)">CS và team dùng</text>
+        <rect x="650" y="200" width="140" height="92" rx="10" fill="var(--surface)" stroke="var(--skip)" stroke-width="1.5" stroke-dasharray="2 4"/>
+        <text x="720" y="226" text-anchor="middle" font-weight="600">Catalog</text>
+        <rect x="683.0" y="237" width="74" height="18" rx="9" fill="var(--sunk)" stroke="var(--line-strong)"/>
+        <text x="720" y="250" text-anchor="middle" font-size="11" font-family="var(--f-mono)" style="fill:var(--muted)">Postgres</text>
+        <text x="720" y="276" text-anchor="middle" font-size="11.5" style="fill:var(--muted)">team, service, luồng</text>
+        <rect x="810" y="200" width="140" height="92" rx="10" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="1.8"/>
+        <text x="880" y="226" text-anchor="middle" font-weight="600">Dữ liệu mẫu</text>
+        <rect x="857.0" y="237" width="46" height="18" rx="9" fill="var(--sunk)" stroke="var(--line-strong)"/>
+        <text x="880" y="250" text-anchor="middle" font-size="11" font-family="var(--f-mono)" style="fill:var(--muted)">mock</text>
+        <text x="880" y="276" text-anchor="middle" font-size="11.5" style="fill:var(--muted)">thay cho API</text>
       </g>
       <g stroke="var(--muted)" stroke-width="1.4" fill="none" marker-end="url(#ah)">
-        <line x1="150" y1="77" x2="166" y2="77"/><line x1="310" y1="77" x2="326" y2="77"/><line x1="470" y1="77" x2="486" y2="77"/>
-        <line x1="630" y1="77" x2="646" y2="77"/><line x1="790" y1="77" x2="806" y2="77"/>
-        <line x1="720" y1="176" x2="720" y2="118"/>
-        <line x1="880" y1="176" x2="880" y2="118" stroke-dasharray="4 4"/>
+        <line x1="150" y1="86" x2="166" y2="86"/><line x1="310" y1="86" x2="326" y2="86"/><line x1="470" y1="86" x2="486" y2="86"/>
+        <line x1="630" y1="86" x2="646" y2="86"/><line x1="790" y1="86" x2="806" y2="86"/>
+        <line x1="720" y1="200" x2="720" y2="136"/>
+        <line x1="880" y1="200" x2="880" y2="136" stroke-dasharray="4 4"/>
       </g>
-      <text x="80" y="24" text-anchor="middle" font-size="11.5" style="fill:var(--muted)">mỗi bước một event</text>
-      <text x="720" y="160" text-anchor="middle" font-size="11.5" style="fill:var(--muted)">bước, cạnh, SLA, team</text>
+      <text x="80" y="26" text-anchor="middle" font-size="11.5" style="fill:var(--muted)">mỗi bước một event</text>
+      <text x="710" y="172" text-anchor="end" font-size="11.5" style="fill:var(--muted)">bước, cạnh, SLA, team</text>
     </svg>
   </div>
   <div class="legend">
-    <span><i></i>Có trong bản nộp</span>
-    <span><i class="dash"></i><span>Khung trong <code>backend/</code>, chưa chạy</span></span>
-    <span><i class="dot"></i>Giai đoạn sau</span>
+    <span><i></i>MVP (bản nộp)</span>
+    <span><i class="dot"></i><span>Giai đoạn sau. StarRocks, Postgres, API đã có khung trong <code>backend/</code></span></span>
+    <span><span class="eng">tên</span><span>Công nghệ dùng cho khối đó</span></span>
   </div>
 </section>
 
@@ -195,13 +259,15 @@ td.nw { white-space: nowrap; }
 
 <section id="du-lieu">
   <h2>Dữ liệu <small>ERD</small></h2>
-  <p>Catalog (Postgres) là bản vẽ do team khai báo. Runtime (StarRocks) là những gì thật sự chạy. Hai bên nối với nhau bằng mã, không có khóa ngoại giữa hai DB.</p>
+  <p><b>Catalog</b> là bản vẽ do team khai báo, lưu ở <span class="eng">Postgres</span>. <b>Runtime</b> là những gì thật sự chạy, lưu ở <span class="eng">StarRocks</span>. Hai bên nối với nhau bằng mã (vd <code>step_code</code>, <code>component_code</code>), không có khóa ngoại giữa hai DB.</p>
   <div class="fig">
     <svg viewBox="0 0 990 640" role="img" aria-label="ERD: catalog gồm team, component, flow, flow_step, step_edge; runtime gồm journey, journey_step_event và cấu trúc calls">
       <rect x="8" y="8" width="500" height="600" rx="12" fill="var(--sunk)" stroke="var(--line)"/>
-      <text x="24" y="32" font-size="12" font-weight="600" letter-spacing=".08em" style="fill:var(--muted)">CATALOG · POSTGRES</text>
+      <text x="24" y="33" font-size="14" font-weight="700">Catalog <tspan font-size="12.5" font-weight="400" style="fill:var(--muted)">bản vẽ do team khai báo</tspan></text>
+      <rect x="412" y="18" width="82" height="22" rx="11" fill="var(--surface)" stroke="var(--line-strong)"/><text x="453" y="33" text-anchor="middle" font-size="11.5" font-family="var(--f-mono)" style="fill:var(--muted)">Postgres</text>
       <rect x="540" y="8" width="442" height="530" rx="12" fill="var(--sunk)" stroke="var(--line)"/>
-      <text x="556" y="32" font-size="12" font-weight="600" letter-spacing=".08em" style="fill:var(--muted)">RUNTIME · STARROCKS</text>
+      <text x="556" y="33" font-size="14" font-weight="700">Runtime <tspan font-size="12.5" font-weight="400" style="fill:var(--muted)">những gì đã chạy</tspan></text>
+      <rect x="878" y="18" width="92" height="22" rx="11" fill="var(--surface)" stroke="var(--line-strong)"/><text x="924" y="33" text-anchor="middle" font-size="11.5" font-family="var(--f-mono)" style="fill:var(--muted)">StarRocks</text>
 
       <g font-size="11.5" font-family="var(--f-mono)">
         <!-- team -->
@@ -272,24 +338,99 @@ td.nw { white-space: nowrap; }
       </g>
     </svg>
   </div>
-  <div class="pair">
-    <div class="box">
-      <h3>Một dòng event = một lần chạy</h3>
-      <ul>
-        <li>Service gửi cùng <code>tid</code> thì dòng sau <b>ghi đè</b> dòng trước (primary key), không cộng dồn.</li>
-        <li>Bước chạy nhiều lần (vd gạch nợ 4 hóa đơn): mỗi <code>tid</code> một dòng. Dòng <code>tid = ''</code> cũng là một lần chạy.</li>
-        <li>Không có cột <code>next_step</code>: service chỉ biết bước của mình.</li>
-      </ul>
-    </div>
-    <div class="box">
-      <h3>Gọi bên khác nằm trong event</h3>
-      <ul>
-        <li><code>calls[].target</code> bắt buộc là <code>component_code</code> trong catalog, để tra team và kênh trực.</li>
-        <li>Gọi lại: một phần tử, các lần thử trước nằm trong <code>retries</code>; <code>ok</code>, <code>ms</code>, lỗi ở ngoài là của lần cuối.</li>
-        <li><code>trace_id</code> chỉ để team tự tra log bên họ.</li>
-      </ul>
-    </div>
+  <div class="erd-more">
+    <button type="button" class="btn" id="open-tables" aria-haspopup="dialog">Xem chi tiết từng bảng</button>
+    <span class="note">Mỗi bảng dùng để làm gì, ai ghi, hiện ở đâu trên UI, kèm ví dụ thật.</span>
   </div>
+  <dialog id="tables" aria-labelledby="tables-title">
+    <div class="dlg-head">
+      <h2 id="tables-title">Chi tiết các bảng</h2>
+      <button type="button" class="dlg-x" id="close-tables" aria-label="Đóng">✕</button>
+    </div>
+    <div class="dlg-body">
+      <h3 class="dlg-sec">Catalog <span>bản vẽ do team khai báo</span><span class="eng">Postgres</span></h3>
+      <div class="tcards">
+      <article class="tcard">
+        <header><code class="tname">team</code><span>Team phụ trách</span></header>
+        <dl class="tkv"><div><dt>Dùng để</dt><dd>Biết báo ai: tên team, kênh trực, người phụ trách (PIC).</dd></div><div><dt>Ai ghi</dt><dd>Team tự khai báo ở màn Catalog › Team.</dd></div><div><dt>Trên UI</dt><dd>Khối Phụ trách của bước, popup lời gọi (Team, Kênh trực).</dd></div></dl>
+        <pre class="ex">team_code        billpay
+name             Thanh toán hóa đơn
+contact_channel  #billpay-oncall
+pic_default      Trần Minh Khoa</pre>
+      </article>
+      <article class="tcard">
+        <header><code class="tname">component</code><span>Service</span></header>
+        <dl class="tkv"><div><dt>Dùng để</dt><dd>Mỗi service hoặc đối tác một dòng. Là đích của <code>flow_step.component_code</code> và <code>calls[].target</code>.</dd></div><div><dt>Liên hệ</dt><dd>Nhiều service thuộc 1 team (<code>team_code</code>). Đối tác ngoài MoMo: <code>team_code</code> rỗng, có <code>external</code>.</dd></div><div><dt>Trên UI</dt><dd>Tên service ở khối bước, "Gọi tới" trong popup; không có dòng nào khớp thì hiện mã gốc + ⚠.</dd></div></dl>
+        <pre class="ex">component_code  biller-evn
+name            Điện lực EVN HCM
+team_code       billpay
+external        EVN HCM, qua connector của Billpay</pre>
+      </article>
+      <article class="tcard">
+        <header><code class="tname">flow</code><span>Luồng, theo từng version</span></header>
+        <dl class="tkv"><div><dt>Dùng để</dt><dd>Mỗi version của một luồng là một dòng, có hiệu lực <code>[published_at, retired_at)</code>. Mỗi luồng chỉ 1 bản PUBLISHED.</dd></div><div><dt>Ai ghi</dt><dd>Team chủ luồng (<code>owner_team</code>) tạo bản nháp rồi Publish; bản cũ tự RETIRED.</dd></div><div><dt>Trên UI</dt><dd>Catalog › Luồng, bản đồ luồng; chọn version cho hành trình theo giờ bắt đầu.</dd></div></dl>
+        <pre class="ex">PAY_INAPP  v3  RETIRED    … → 10:30
+PAY_INAPP  v4  PUBLISHED  10:30 → nay
+PAY_INAPP  v5  DRAFT      chưa có hiệu lực</pre>
+      </article>
+      <article class="tcard">
+        <header><code class="tname">flow_step</code><span>Bước (khối trên sơ đồ)</span></header>
+        <dl class="tkv"><div><dt>Dùng để</dt><dd>Các bước của một version: tên, thứ tự (<code>seq</code>), SLA, service làm bước đó.</dd></div><div><dt>Liên hệ</dt><dd>Thuộc 1 version (<code>flow_code, version</code>). <code>component_code</code> → service → team. <code>team_override</code> khi team khác chủ service.</dd></div><div><dt>Trên UI</dt><dd>Mỗi dòng là một khối trên sơ đồ Đường đi; <code>sla_ms</code> quyết định Đang chạy / Đang kẹt.</dd></div></dl>
+        <pre class="ex">PAY_INAPP v4  BILLER_SETTLE
+title          Gạch nợ
+seq            60
+component_code billpay
+sla_ms         30000</pre>
+      </article>
+      <article class="tcard wide">
+        <header><code class="tname">step_edge</code><span>Cạnh (mũi tên)</span></header>
+        <dl class="tkv"><div><dt>Dùng để</dt><dd>Đường đi hợp lệ giữa hai bước của cùng version. Một bước có nhiều cạnh ra là điểm rẽ nhánh.</dd></div><div><dt>Liên hệ</dt><dd><code>from_step</code>, <code>to_step</code> đều trỏ về <code>flow_step</code> cùng version.</dd></div><div><dt>Trên UI</dt><dd>Mũi tên trên sơ đồ; mũi tên đậm là đường đã đi (ghép từ event).</dd></div></dl>
+        <pre class="ex">BILLER_SETTLE → RESULT_OK
+BILLER_SETTLE → PENDING
+BILLER_SETTLE → REFUND     (rẽ 3 nhánh)</pre>
+      </article>
+      </div>
+      <h3 class="dlg-sec">Runtime <span>những gì đã chạy</span><span class="eng">StarRocks</span></h3>
+      <div class="tflow">Service gửi 1 message mỗi lần chạy bước → Kafka → <b>Routine Load 1</b>: mọi message vào <code>journey_step_event</code>; <b>Routine Load 2</b>: chỉ message <code>isInit = true</code> vào <code>journey</code>.</div>
+      <div class="tcards">
+      <article class="tcard wide">
+        <header><code class="tname">journey</code><span>Hành trình (mục lục)</span></header>
+        <dl class="tkv"><div><dt>Dùng để</dt><dd>Mỗi giao dịch 1 dòng, để <b>tìm</b>: theo mã khách hàng + ngày, ra danh sách, nối cha – con.</dd></div><div><dt>Ai ghi</dt><dd>Routine Load 2, chỉ từ event có <code>isInit = true</code> (bước đầu của luồng).</dd></div><div><dt>Trên UI</dt><dd>Danh sách tra cứu, đầu trang hành trình, Hành trình con / cha. <code>started_at</code> chọn version.</dd></div></dl>
+        <pre class="ex">journey_dt   2026-11-25
+agent_id     10715364
+journey_id   4b7d0e92-1f5a-…-7e2b6c0f1a84
+started_at   10:38:02  → PAY_INAPP v4
+flow_code    PAY_INAPP</pre>
+      </article>
+      <article class="tcard">
+        <header><code class="tname">journey_step_event</code><span>Event (một lần chạy của bước)</span></header>
+        <dl class="tkv"><div><dt>Dùng để</dt><dd>Những gì đã chạy thật. Mỗi lần chạy một bước là 1 dòng, khóa <code>step_code + tid</code>; gửi trùng khóa thì dòng sau ghi đè.</dd></div><div><dt>Ai ghi</dt><dd>Routine Load 1, từ <b>mọi</b> event service gửi lên.</dd></div><div><dt>Trên UI</dt><dd>Màu khối, chip thời gian, x/y, khối Kết quả và Chi tiết, Thời gian từng bước. Không có cột <code>next_step</code>.</dd></div></dl>
+        <pre class="ex">BILLER_SETTLE  tid ""            SUCCESS  mở phiên lô
+BILLER_SETTLE  tid 91530312201   SUCCESS  Điện T11
+BILLER_SETTLE  tid 91530312202   FAILED   4105 Nước T10
+BILLER_SETTLE  tid 91530312203   FAILED   4105 Nước T11
+BILLER_SETTLE  tid 91530312204   FAILED   -63  Điện T10
+→ khối Gạch nợ: Xong một phần 2/5</pre>
+      </article>
+      <article class="tcard">
+        <header><code class="tname">calls[i]</code><span>Lời gọi bên khác (JSON trong event)</span></header>
+        <dl class="tkv"><div><dt>Dùng để</dt><dd>Service gom các lần gọi sang service khác của lần chạy đó, gửi kèm event. Ariadne không đọc tracing.</dd></div><div><dt>Liên hệ</dt><dd><code>target</code> = <code>component_code</code> → tra team, kênh trực. <code>retries</code> = các lần thử trước; <code>ok</code>, <code>ms</code>, lỗi ở ngoài là lần cuối.</dd></div><div><dt>Trên UI</dt><dd>Tab Gọi bên khác, popup lời gọi, bảng Số lần thử lại. <code>trace_id</code> của event chỉ để team tự tra log.</dd></div></dl>
+        <pre class="ex">{ "target": "biller-evn", "purpose": "Gạch nợ điện T11",
+  "ok": true, "ms": 600,
+  "retries": [ { "ok": false, "ms": 160, "error_code": "-3" } ] }</pre>
+      </article>
+      </div>
+      <h3 class="dlg-sec">Nối lại với nhau <span>mở hành trình của KH 10715364</span></h3>
+      <ol class="walk">
+        <li><b>Tìm</b> mã khách hàng <code>10715364</code> → dòng <code>journey</code> <code>4b7d0e92…</code>, bắt đầu 10:38:02.</li>
+        <li><b>Chọn version</b>: 10:38 nằm trong hiệu lực của <code>flow</code> PAY_INAPP v4 (từ 10:30) → dùng v4.</li>
+        <li><b>Vẽ sơ đồ</b>: <code>flow_step</code> + <code>step_edge</code> của v4 → các khối và mũi tên.</li>
+        <li><b>Tô màu</b>: <code>journey_step_event</code> có <code>journey_id</code> này, gom theo <code>step_code</code> → Gạch nợ có 5 dòng, 2 thành công → Xong một phần 2/5.</li>
+        <li><b>Báo ai</b>: dòng lỗi Điện T10 có <code>error_component = biller-evn</code> → <code>component</code> → team <code>billpay</code> → kênh <code>#billpay-oncall</code>.</li>
+        <li><b>Hành trình con</b>: <code>journey</code> nào có <code>parent_journey_id</code> = hành trình này thì hiện ở bảng Hành trình con, gắn vào bước <code>parent_step_code</code> (vd cashback gắn vào Sau giao dịch).</li>
+      </ol>
+    </div>
+  </dialog>
 </section>
 
 <section id="duong-di">
@@ -310,31 +451,21 @@ td.nw { white-space: nowrap; }
 </section>
 
 <section id="trang-thai">
-  <h2>Trạng thái <small>6 chữ, dùng chung mọi chỗ</small></h2>
-  <div class="tbl"><table>
-    <thead><tr><th>Trạng thái</th><th>Khi nào</th><th>Trên sơ đồ</th></tr></thead>
+  <h2>Trạng thái <small>của bước và của hành trình</small></h2>
+  <p>Mỗi bước mang một trong 6 trạng thái dưới đây. Hành trình lấy trạng thái có <b>ưu tiên cao nhất</b> trong các bước của nó, nên bảng xếp theo thứ tự ưu tiên.</p>
+  <div class="tbl"><table class="status">
+    <colgroup><col class="c-rank"><col class="c-name"><col><col class="c-map"></colgroup>
+    <thead><tr><th>Ưu tiên</th><th>Trạng thái</th><th>Bước mang trạng thái này khi</th><th>Trên sơ đồ</th></tr></thead>
     <tbody>
-      <tr><td class="nw"><span class="chip c-ok">Thành công</span></td><td>Mọi lần chạy SUCCESS, không lời gọi nào lỗi.</td><td>Khối xanh, chip <span class="mono">✓ 70ms</span> xanh (trong SLA) hoặc đỏ (quá SLA).</td></tr>
-      <tr><td class="nw"><span class="chip c-warn">Xong một phần</span></td><td>Chạy nhiều lần mà có lần lỗi (<span class="mono">2/5</span>), hoặc bước xong nhưng có lời gọi bên khác lỗi (<span class="mono">5/6</span>).</td><td>Khối vàng, chip <span class="mono">⚠ x/y</span>.</td></tr>
-      <tr><td class="nw"><span class="chip c-risk">Lỗi</span></td><td>Mọi lần chạy FAILED. Service trả lỗi timeout cũng là Lỗi.</td><td>Khối đỏ.</td></tr>
-      <tr><td class="nw"><span class="chip c-run">Đang chạy</span></td><td>Bước kế chưa có event, còn trong hạn.</td><td>Chip xanh dương + vòng xoay.</td></tr>
-      <tr><td class="nw"><span class="chip c-risk">Đang kẹt</span></td><td>Bước kế chưa có event, đã quá hạn.</td><td>Chip đỏ + vòng xoay.</td></tr>
-      <tr><td class="nw"><span class="chip c-skip">Không đi qua</span></td><td>Không có event và không phải bước đang chờ (nhánh khác, hoặc chưa tới).</td><td>Khối mờ, viền nét đứt.</td></tr>
+      <tr><td><span class="rank">1</span></td><td><span class="chip c-risk">Đang kẹt</span></td><td>Bước kế chưa có event, đã quá hạn</td><td>Chip đỏ + vòng xoay</td></tr>
+      <tr><td><span class="rank">2</span></td><td><span class="chip c-risk">Lỗi</span></td><td>Mọi lần chạy FAILED (service trả timeout cũng là Lỗi)</td><td>Khối đỏ</td></tr>
+      <tr><td><span class="rank">3</span></td><td><span class="chip c-run">Đang chạy</span></td><td>Bước kế chưa có event, còn trong hạn</td><td>Chip xanh dương + vòng xoay</td></tr>
+      <tr><td><span class="rank">4</span></td><td><span class="chip c-warn">Xong một phần</span></td><td>Chạy nhiều lần có lần lỗi (<span class="mono">2/5</span>), hoặc có lời gọi bên khác lỗi (<span class="mono">5/6</span>)</td><td>Khối vàng, chip <span class="mono">⚠ x/y</span></td></tr>
+      <tr><td><span class="rank">5</span></td><td><span class="chip c-ok">Thành công</span></td><td>Mọi lần chạy SUCCESS, không lời gọi nào lỗi</td><td>Khối xanh, chip <span class="mono">✓ 70ms</span></td></tr>
+      <tr><td><span class="rank none">–</span></td><td><span class="chip c-skip">Không đi qua</span></td><td>Không có event và không phải bước đang chờ</td><td>Khối mờ, viền nét đứt</td></tr>
     </tbody>
   </table></div>
-  <p class="note">Màu thời gian chỉ có hai: xanh lá trong SLA, đỏ quá SLA.</p>
-</section>
-
-<section id="uu-tien">
-  <h2>Ưu tiên hiển thị <small>trạng thái chung của hành trình</small></h2>
-  <div class="prio">
-    <span class="chip c-risk">Đang kẹt</span><span class="gt">›</span>
-    <span class="chip c-risk">Lỗi</span><span class="gt">›</span>
-    <span class="chip c-run">Đang chạy</span><span class="gt">›</span>
-    <span class="chip c-warn">Xong một phần</span><span class="gt">›</span>
-    <span class="chip c-ok">Thành công</span>
-  </div>
-  <p>Hành trình mang trạng thái cao nhất trong các bước. Đang chạy đứng trên Xong một phần vì chưa xong thì chưa kết luận, CS bảo khách chờ.</p>
+  <p class="note">Đang chạy xếp trên Xong một phần: chưa xong thì chưa kết luận, CS bảo khách chờ. Không đi qua không tính vào trạng thái hành trình. Màu thời gian chỉ có hai: xanh lá trong SLA, đỏ quá SLA.</p>
   <div class="pair">
     <div class="box">
       <h3>Dải trạng thái đầu trang</h3>
@@ -344,12 +475,12 @@ td.nw { white-space: nowrap; }
       <p class="note">Một dòng, một kiểu cho mọi biến thể, kèm nút Xem bước. Không liệt kê lỗi: muốn biết chi tiết thì vào sơ đồ.</p>
     </div>
     <div class="box">
-      <h3>Bước được chọn</h3>
+      <h3>Dải ghi tên bước nào</h3>
       <ul>
-        <li><b>Một bước</b> mang trạng thái chung: ghi tên bước.</li>
-        <li><b>Nhiều bước</b>: ghi tổng số ("tại 2 bước").</li>
+        <li>Một bước mang trạng thái của hành trình: ghi tên bước đó.</li>
+        <li>Nhiều bước cùng trạng thái: ghi tổng số ("tại 2 bước").</li>
         <li>Đang chờ sau điểm rẽ nhánh: "Kẹt sau X", "Đang chạy sau X".</li>
-        <li>Xem bước và bước mở sẵn khi vào trang đều trỏ tới bước đầu tiên (theo thứ tự trong luồng) mang trạng thái chung.</li>
+        <li>Nút Xem bước và bước mở sẵn khi vào trang: bước đầu tiên (theo thứ tự trong luồng) mang trạng thái đó.</li>
       </ul>
     </div>
   </div>
@@ -358,21 +489,19 @@ td.nw { white-space: nowrap; }
 <section id="chi-tiet">
   <h2>Khối Chi tiết <small>6 case của một bước</small></h2>
   <p>Mỗi bước có khối Chi tiết. Hai trục quyết định cách hiện: bước có <b>1 hay nhiều event</b>, và event có <b>gọi bên khác</b> hay không.</p>
-  <div class="tbl"><table>
-    <thead><tr><th>Case</th><th>Dữ liệu</th><th>Hiện thế nào</th><th>Xem thử</th></tr></thead>
+  <div class="tbl"><table class="cases">
+    <colgroup><col class="c-grp"><col class="c-case"><col class="c-data"><col><col class="c-open"></colgroup>
+    <thead><tr><th>Nhóm</th><th>Case</th><th>Dữ liệu</th><th>Hiện thế nào</th><th>Xem thử</th></tr></thead>
     <tbody>
-      <tr class="grp"><td colspan="4">A · 1 event</td></tr>
-      <tr><td class="nw"><b>1</b> Không gọi bên khác</td><td>1 dòng, <code>calls</code> rỗng</td><td>2 tab <b>Data</b> / <b>Gọi bên khác</b>; tab trống là icon + một dòng</td><td class="nw"><a href="https://ariadne-drab.vercel.app/#/journey/8e5b2f10-6c3d-4a7e-91b8-0d4c7a2e6f33?step=RESULT_OK" target="_blank" rel="noopener">Thành công</a></td></tr>
-      <tr><td class="nw"><b>2</b> Có gọi bên khác</td><td>1 dòng, <code>calls</code> có phần tử</td><td>Số trên tab đỏ khi có lời gọi lỗi; bấm lời gọi mở popup</td><td class="nw"><a href="https://ariadne-drab.vercel.app/#/journey/0b7e2c4a-5d1f-4c8e-9a31-6f2d8e1b9f21?step=CHECKOUT" target="_blank" rel="noopener">Checkout 5/6</a></td></tr>
-      <tr class="grp"><td colspan="4">B · Nhiều event</td></tr>
-      <tr><td class="nw"><b>3</b> Không gọi bên khác</td><td>N dòng, mỗi <code>tid</code> một dòng</td><td>Bảng event theo giờ: Giờ, TID, Nội dung, Kết quả, Gọi; bấm dòng mở popup 2 tab</td><td class="nw muted">giống case 4</td></tr>
-      <tr><td class="nw"><b>4</b> Có gọi bên khác</td><td>như 3, một số dòng có <code>calls</code></td><td>Trong popup bấm lời gọi thì chuyển sang lời gọi đó, có nút quay lại</td><td class="nw"><a href="https://ariadne-drab.vercel.app/#/journey/4b7d0e92-1f5a-4c68-a3d9-7e2b6c0f1a84?step=REFUND" target="_blank" rel="noopener">Hoàn tiền 3 lần</a></td></tr>
-      <tr class="grp"><td colspan="4">C · Biến thể lời gọi (nằm trong case 2 / 4)</td></tr>
-      <tr><td class="nw"><b>5</b> Gọi lại</td><td><code>calls[i].retries</code> có phần tử</td><td>Huy hiệu ↻ N cạnh tiêu đề popup; bảng <b>Số lần thử lại</b></td><td class="nw"><a href="https://ariadne-drab.vercel.app/#/journey/6a93d2e7-58c1-4f0b-9e46-c1b27f8d3a52?step=PENDING" target="_blank" rel="noopener">1 event</a> · <a href="https://ariadne-drab.vercel.app/#/journey/4b7d0e92-1f5a-4c68-a3d9-7e2b6c0f1a84?step=BILLER_SETTLE" target="_blank" rel="noopener">N event</a></td></tr>
-      <tr><td class="nw"><b>6</b> Chưa khai báo</td><td><code>target</code> không có trong catalog</td><td>Hiện nguyên mã + icon ⚠, rê chuột xem giải thích; không có dòng Team</td><td class="nw"><a href="https://ariadne-drab.vercel.app/#/journey/8e5b2f10-6c3d-4a7e-91b8-0d4c7a2e6f33?step=CONFIRM" target="_blank" rel="noopener">device-trust</a></td></tr>
+      <tr><td class="g" rowspan="2"><b>A</b><span>1 event</span></td><td><span class="case"><span class="rank">1</span>Không gọi bên khác</span></td><td><code>calls</code> rỗng</td><td>2 tab <b>Data</b> và <b>Gọi bên khác</b>. Tab trống: icon + một dòng</td><td><span class="opens"><a class="open" href="https://ariadne-drab.vercel.app/#/journey/8e5b2f10-6c3d-4a7e-91b8-0d4c7a2e6f33?step=RESULT_OK" target="_blank" rel="noopener">Mở ↗</a></span></td></tr>
+      <tr class="grp-end"><td><span class="case"><span class="rank">2</span>Có gọi bên khác</span></td><td><code>calls</code> có phần tử</td><td>Số trên tab đỏ khi có lời gọi lỗi. Bấm lời gọi mở popup</td><td><span class="opens"><a class="open" href="https://ariadne-drab.vercel.app/#/journey/0b7e2c4a-5d1f-4c8e-9a31-6f2d8e1b9f21?step=CHECKOUT" target="_blank" rel="noopener">Mở ↗</a></span></td></tr>
+      <tr><td class="g" rowspan="2"><b>B</b><span>Nhiều event</span></td><td><span class="case"><span class="rank">3</span>Không gọi bên khác</span></td><td>Mỗi <code>tid</code> một dòng</td><td>Bảng event theo giờ. Bấm dòng mở popup 2 tab</td><td><span class="opens"><span class="muted">Như case 4</span></span></td></tr>
+      <tr class="grp-end"><td><span class="case"><span class="rank">4</span>Có gọi bên khác</span></td><td>Một số dòng có <code>calls</code></td><td>Trong popup, bấm lời gọi thì chuyển sang lời gọi đó, có nút quay lại</td><td><span class="opens"><a class="open" href="https://ariadne-drab.vercel.app/#/journey/4b7d0e92-1f5a-4c68-a3d9-7e2b6c0f1a84?step=REFUND" target="_blank" rel="noopener">Mở ↗</a></span></td></tr>
+      <tr><td class="g" rowspan="2"><b>C</b><span>Biến thể lời gọi</span></td><td><span class="case"><span class="rank">5</span>Gọi lại</span></td><td><code>calls[i].retries</code></td><td>Huy hiệu ↻ N cạnh tiêu đề popup và bảng Số lần thử lại</td><td><span class="opens"><a class="open" href="https://ariadne-drab.vercel.app/#/journey/6a93d2e7-58c1-4f0b-9e46-c1b27f8d3a52?step=PENDING" target="_blank" rel="noopener">1 event ↗</a> <a class="open" href="https://ariadne-drab.vercel.app/#/journey/4b7d0e92-1f5a-4c68-a3d9-7e2b6c0f1a84?step=BILLER_SETTLE" target="_blank" rel="noopener">N event ↗</a></span></td></tr>
+      <tr class="grp-end"><td><span class="case"><span class="rank">6</span>Chưa khai báo</span></td><td><code>target</code> không có trong catalog</td><td>Hiện nguyên mã + icon ⚠. Rê chuột xem giải thích</td><td><span class="opens"><a class="open" href="https://ariadne-drab.vercel.app/#/journey/8e5b2f10-6c3d-4a7e-91b8-0d4c7a2e6f33?step=CONFIRM" target="_blank" rel="noopener">Mở ↗</a></span></td></tr>
     </tbody>
   </table></div>
-  <p class="note">Giải thích chỉ nằm sau icon <b>?</b> / <b>⚠</b> (rê chuột hoặc bấm). Chữ gạch chân là link sang Catalog.</p>
+  <p class="note">Nhóm C không phải một kiểu khối riêng: nó là cách hiện một lời gọi, nằm trong case 2 hoặc 4. Giải thích chỉ nằm sau icon ? và ⚠ (rê chuột hoặc bấm). Chữ gạch chân là link sang Catalog.</p>
 </section>
 
 <section id="ca-mau">
@@ -398,3 +527,11 @@ td.nw { white-space: nowrap; }
 </section>
 </main>
 </div>
+<script>
+(() => {
+  const d = document.getElementById("tables");
+  document.getElementById("open-tables").addEventListener("click", () => d.showModal());
+  document.getElementById("close-tables").addEventListener("click", () => d.close());
+  d.addEventListener("click", (e) => { if (e.target === d) d.close(); });
+})();
+</script>

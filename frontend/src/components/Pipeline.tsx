@@ -412,7 +412,7 @@ export function PipelineLegend({ mode, withDiff }: { mode: "journey" | "map"; wi
             title: "Trạng thái bước",
             rows: [
               { mark: <i className="lg-node s-ok" />, label: "Thành công", desc: "Chạy xong, không lỗi" },
-              { mark: <i className="lg-node s-partial" />, label: "Xong một phần", desc: "Có lần chạy hoặc lời gọi phụ lỗi" },
+              { mark: <i className="lg-node s-partial" />, label: "Xong một phần", desc: "Có lần chạy hoặc lời gọi bên khác lỗi" },
               { mark: <i className="lg-node s-fail" />, label: "Lỗi", desc: "Bước trả về lỗi" },
               { mark: <i className="lg-node s-late" />, label: "Đang kẹt", desc: "Chưa có event, đã quá SLA" },
               { mark: <i className="lg-node s-run" />, label: "Đang chạy", desc: "Chưa có event, còn trong hạn" },
@@ -428,7 +428,7 @@ export function PipelineLegend({ mode, withDiff }: { mode: "journey" | "map"; wi
               { mark: <span className="pn-chip t-risk"><Icon name="check" size={11} />3s</span>, label: "Quá SLA", desc: "Đã xong nhưng vượt hạn" },
               { mark: <span className="pn-chip t-run"><Icon name="loader" size={11} className="spin" />30s</span>, label: "Đang chạy", desc: "Chưa xong, còn trong hạn" },
               { mark: <span className="pn-chip t-late"><Icon name="loader" size={11} className="spin" />45s</span>, label: "Đang kẹt", desc: "Chưa xong, đã quá hạn" },
-              { mark: <span className="pn-chip t-warn"><Icon name="alert" size={11} />5/6</span>, label: "Xong một phần", desc: "Phần thành công / tổng: lần chạy, hoặc bước + lời gọi phụ" },
+              { mark: <span className="pn-chip t-warn"><Icon name="alert" size={11} />5/6</span>, label: "Xong một phần", desc: "Phần thành công / tổng: lần chạy, hoặc bước + lời gọi bên khác" },
             ],
           },
         ];
