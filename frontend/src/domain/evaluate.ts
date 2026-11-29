@@ -1,13 +1,18 @@
 /*
  * Tính trạng thái hành trình lúc xem, đúng cách API sẽ tính (tab Kiến trúc):
  *  1. Lấy bước và cạnh của version đã suy ra cho hành trình (domain/version.ts).
- *  2. Đi từ bước đầu theo cạnh; ở điểm rẽ nhánh đi theo nextStep. Bước có event luôn tính là đã chạy.
+ *  2. Service chỉ gửi step_code của mình (không có next_step). Đường đã đi được ghép từ event:
+ *     mỗi bước có event nối về bước trước có event gần nhất theo cạnh (bước trước xong muộn nhất, trước lúc bước này bắt đầu).
  *  3. Bước nhiều dòng (mỗi TID một dòng): có dòng FAILED thì "xong một phần" hoặc "lỗi".
- *  4. Bước kế chưa có event: chưa quá sla_ms tính từ ended_at bước trước là đang chạy, quá là gãy.
+ *  4. Bước đã xong (không phải Lỗi) mà chưa bước kế nào có event thì đang chờ bước kế:
+ *     - một đường ra: chờ đúng bước đó, hạn = sla_ms của nó, tính từ ended_at bước trước;
+ *     - nhiều đường ra (rẽ nhánh): chưa biết đi nhánh nào, chờ mọi nhánh, hạn = sla_ms lớn nhất của các nhánh (tránh báo kẹt sai).
+ *     Quá hạn là Đang kẹt. Bước Lỗi mà không bước kế nào có event thì hành trình dừng ở đó, không chờ.
  *  5. Team trạm gãy lấy theo error.component nếu có, không thì component của bước.
  * Mock dùng file này; BE port lại cùng logic.
  */
 import type { Component, FlowVersion, Journey, JourneyDetail, JourneyEval, OverallStatus, StepEvent, StepState } from "../types";
+import { groupCalls } from "./calls";
 
 export const ms = (iso: string) => Date.parse(iso);
 export const edgeKey = (a: string, b: string) => `${a}>${b}`;
@@ -18,10 +23,47 @@ export function outEdges(flow: FlowVersion): Record<string, string[]> {
   return out;
 }
 
+export function inEdges(flow: FlowVersion): Record<string, string[]> {
+  const inn: Record<string, string[]> = {};
+  flow.edges.forEach((e) => (inn[e.toStep] ||= []).push(e.fromStep));
+  return inn;
+}
+
 export function initStepOf(flow: FlowVersion): string {
   const hasIn = new Set(flow.edges.map((e) => e.toStep));
   const roots = flow.steps.filter((s) => !hasIn.has(s.stepCode));
   return (roots[0] ?? flow.steps[0]).stepCode;
+}
+
+/** Bước đã chạy (có event): trạng thái, thời gian, x/y */
+function ranStep(stepCode: string, rows: StepEvent[]): StepState {
+  // Mỗi dòng event là một lần chạy (khóa step_code + tid), kể cả dòng tid rỗng: service tự quyết định gửi mấy dòng.
+  // x/y đếm mọi dòng như nhau
+  const runs = rows;
+  const nf = runs.filter((r) => r.status === "FAILED").length;
+  // ended_at có thể rỗng: lấy giờ kết thúc muộn nhất trong các dòng có giờ; không dòng nào có thì không biết thời gian của bước
+  const ends = rows.filter((r) => r.endedAt).map((r) => ms(r.endedAt!));
+  const soft = runs.some((r) => r.status === "SUCCESS" && !!r.error);
+  // Xong một phần: nhiều lần chạy có lần lỗi, hoặc bước xong nhưng có lời gọi phụ lỗi (lỗi phụ)
+  let parts: StepState["parts"];
+  if (runs.length > 1) parts = { ok: runs.length - nf, total: runs.length };
+  else if (soft) {
+    // Lời gọi được gọi lại tính là một, kết quả theo lần cuối
+    const calls = groupCalls(rows[0].calls);
+    const failed = calls.filter((c) => !c.last.ok).length;
+    // Phần = chính bước + từng lời gọi phụ (cột calls). Không có lời gọi nào thì coi như bước + một lời gọi lỗi
+    parts = calls.length ? { ok: 1 + calls.length - Math.max(failed, 1), total: 1 + calls.length } : { ok: 1, total: 2 };
+  }
+  return {
+    stepCode,
+    status: nf === runs.length ? "fail" : nf > 0 || soft ? "partial" : "ok",
+    events: rows,
+    failedCount: nf,
+    softError: soft,
+    parts,
+    startedAt: Math.min(...rows.map((r) => ms(r.startedAt))),
+    endedAt: ends.length ? Math.max(...ends) : undefined,
+  };
 }
 
 export function evaluate(
@@ -34,105 +76,103 @@ export function evaluate(
   const rowsBy: Record<string, StepEvent[]> = {};
   events.forEach((e) => (rowsBy[e.stepCode] ||= []).push(e));
   const out = outEdges(flow);
+  const inn = inEdges(flow);
   const init = initStepOf(flow);
-  const reach = new Set<string>([init]);
-  const from: Record<string, number> = { [init]: ms(journey.startedAt) };
-  const used = new Set<string>();
+  const sla = Object.fromEntries(flow.steps.map((s) => [s.stepCode, s.slaMs]));
   const steps: Record<string, StepState> = {};
   const warnings: JourneyEval["warnings"] = [];
-  const ordered = [...flow.steps].sort((a, b) => a.seq - b.seq);
+  const used = new Set<string>();
 
-  for (const s of ordered) {
-    const rows = rowsBy[s.stepCode] ?? [];
-    if (!rows.length && !reach.has(s.stepCode)) {
-      steps[s.stepCode] = { stepCode: s.stepCode, status: "skip", events: [], failedCount: 0, softError: false };
+  // 1. Bước có event
+  for (const s of flow.steps) if (rowsBy[s.stepCode]?.length) steps[s.stepCode] = ranStep(s.stepCode, rowsBy[s.stepCode]);
+  const ran = (c: string) => !!steps[c]?.events.length;
+  // Mốc "xong" của bước để nối và tính hạn bước kế: giờ kết thúc, không có thì giờ bắt đầu
+  const doneAt = (c: string) => steps[c].endedAt ?? steps[c].startedAt!;
+
+  // 2. Ghép đường đã đi: mỗi bước có event nối về các bước trước có event (theo cạnh), xét theo thứ tự seq.
+  //    - Bỏ bước trước xong sau lúc bước này bắt đầu (trừ khi chỉ còn những bước đó).
+  //    - Bỏ bước trước nằm phía trên một bước trước khác: Gạch nợ → Xử lý pending → Thành công thì Thành công nối về
+  //      Xử lý pending, không tô thêm đường thẳng Gạch nợ → Thành công.
+  //    - Còn nhiều bước trước ngang hàng thì nối cả: Thành công và Hoàn tiền cùng vào Sau giao dịch (hóa đơn đi hai nhánh).
+  const reaches = (a: string, b: string): boolean => {
+    const seen = new Set<string>();
+    const go = (x: string): boolean => {
+      if (x === b) return true;
+      if (seen.has(x)) return false;
+      seen.add(x);
+      return (out[x] ?? []).some((n) => used.has(edgeKey(x, n)) && go(n));
+    };
+    return go(a);
+  };
+  const seqOf = Object.fromEntries(flow.steps.map((s) => [s.stepCode, s.seq]));
+  for (const c of Object.keys(steps).sort((a, b) => seqOf[a] - seqOf[b])) {
+    if (c === init) continue;
+    let preds = (inn[c] ?? []).filter(ran);
+    if (!preds.length) {
+      warnings.push({ stepCode: c, message: `bước ${c} có event nhưng không nối được với bước nào trước đó trong ${flow.flowCode} v${flow.version}` });
       continue;
     }
-    if (rows.length) {
-      const nf = rows.filter((r) => r.status === "FAILED").length;
-      const end = Math.max(...rows.map((r) => ms(r.endedAt)));
-      const beg = Math.min(...rows.map((r) => ms(r.startedAt)));
-      const soft = rows.some((r) => r.status === "SUCCESS" && !!r.error);
-      // Xong một phần: nhiều lần chạy có lần lỗi, hoặc bước xong nhưng có lời gọi phụ lỗi (lỗi phụ)
-      let parts: StepState["parts"];
-      if (rows.length > 1) parts = { ok: rows.length - nf, total: rows.length };
-      else if (soft) {
-        const c = rows[0].calls;
-        // Phần = chính bước + từng lời gọi phụ. Chưa có số lời gọi thì coi như bước + một lời gọi lỗi
-        parts = c && c.total ? { ok: 1 + c.total - Math.max(c.failed, 1), total: 1 + c.total } : { ok: 1, total: 2 };
-      }
-      steps[s.stepCode] = {
-        stepCode: s.stepCode,
-        status: nf === rows.length ? "fail" : nf > 0 || soft ? "partial" : "ok",
-        events: rows,
-        failedCount: nf,
-        softError: soft,
-        parts,
-        startedAt: beg,
-        endedAt: end,
-      };
-      const outs = out[s.stepCode] ?? [];
-      const next = new Set<string>();
-      rows.forEach((r) => {
-        if (r.nextStep?.length)
-          r.nextStep.forEach((n) => {
-            // Chỉ đi theo cạnh có trong version; nextStep lạ bị bỏ qua và báo lại
-            if (outs.includes(n)) next.add(n);
-            else warnings.push({ stepCode: s.stepCode, message: `nextStep "${n}" không có cạnh ${s.stepCode} → ${n} trong ${flow.flowCode} v${flow.version}` });
-          });
-        else if (outs.length === 1 && r.status === "SUCCESS") next.add(outs[0]);
-      });
-      next.forEach((n) => {
-        reach.add(n);
-        used.add(edgeKey(s.stepCode, n));
-        from[n] = Math.max(from[n] ?? 0, end);
-      });
-    } else {
-      const due = from[s.stepCode] + s.slaMs;
-      steps[s.stepCode] = {
-        stepCode: s.stepCode,
-        status: now > due ? "late" : "run",
-        events: [],
-        failedCount: 0,
-        softError: false,
-        waitingSince: from[s.stepCode],
-        dueAt: due,
-      };
+    const beg = steps[c].startedAt!;
+    const before = preds.filter((p) => doneAt(p) <= beg + 1000);
+    if (before.length) preds = before;
+    preds.filter((p) => !preds.some((q) => q !== p && reaches(p, q))).forEach((p) => used.add(edgeKey(p, c)));
+  }
+
+  // 3. Bước đang chờ: bước đã xong (không Lỗi) mà chưa đường ra nào được đi
+  const wait: Record<string, { since: number; due: number; after?: string }> = {};
+  const addWait = (c: string, since: number, due: number, after?: string) => {
+    const w = wait[c];
+    if (!w || due > w.due) wait[c] = { since, due, after };
+  };
+  if (!ran(init)) addWait(init, ms(journey.startedAt), ms(journey.startedAt) + sla[init]);
+  for (const c of Object.keys(steps)) {
+    const outs = out[c] ?? [];
+    if (!outs.length || steps[c].status === "fail") continue;
+    if (outs.some((n) => used.has(edgeKey(c, n)))) continue;
+    const since = doneAt(c);
+    if (outs.length === 1) addWait(outs[0], since, since + sla[outs[0]]);
+    else {
+      // Rẽ nhánh, chưa biết đi nhánh nào: chờ mọi nhánh, hạn theo nhánh có SLA lớn nhất
+      const due = since + Math.max(...outs.map((n) => sla[n]));
+      outs.forEach((n) => addWait(n, since, due, c));
     }
   }
-  // Hai bước đều có event mà bước trước không ghi nextStep thì coi như đã đi đường nối hai bước đó.
-  // Bước trước đã ghi nextStep thì chỉ tin nextStep (vd Gạch nợ → Xử lý pending, không tô thêm đường thẳng Gạch nợ → Thành công).
-  flow.edges.forEach((e) => {
-    const fromRows = steps[e.fromStep]?.events ?? [];
-    const decided = fromRows.some((r) => r.nextStep?.length);
-    if (!decided && fromRows.length && steps[e.toStep]?.events.length) used.add(edgeKey(e.fromStep, e.toStep));
-  });
+
+  // 4. Còn lại: đang chờ (chạy / kẹt) hoặc không đi qua
+  for (const s of flow.steps) {
+    if (steps[s.stepCode]) continue;
+    const w = wait[s.stepCode];
+    steps[s.stepCode] = w
+      ? { stepCode: s.stepCode, status: now > w.due ? "late" : "run", events: [], failedCount: 0, softError: false, waitingSince: w.since, dueAt: w.due, waitAfter: w.after }
+      : { stepCode: s.stepCode, status: "skip", events: [], failedCount: 0, softError: false };
+  }
 
   return { initStep: init, warnings, steps, usedEdges: [...used], ...verdict(flow, steps, components) };
 }
 
-/** Trạng thái chung và điểm gãy: trạm đầu tiên (theo seq) quá SLA, lỗi hoặc xong một phần */
+/**
+ * Thứ tự ưu tiên trạng thái chung (đã chốt cho CS): Kẹt → Lỗi → Đang chạy → Xong một phần → Thành công.
+ *  - Kẹt đứng đầu: ca duy nhất cần chuyển team trực ngay.
+ *  - Đang chạy trên Xong một phần: hành trình chưa xong thì chưa kết luận, CS bảo khách chờ.
+ */
+export const OVERALL_ORDER: OverallStatus[] = ["late", "fail", "run", "partial", "ok"];
+
+/**
+ * Trạng thái chung và điểm gãy.
+ *  - Trạng thái chung: trạng thái cao nhất trong các bước theo OVERALL_ORDER.
+ *  - Điểm gãy: bước cần xử lý (Kẹt, rồi Lỗi, rồi Xong một phần); cùng mức thì bước đầu tiên theo seq.
+ */
 export function verdict(
   flow: FlowVersion,
   steps: Record<string, StepState>,
   components: Record<string, Component>,
 ): Pick<JourneyEval, "overall" | "breakPoint"> {
   const ordered = [...flow.steps].sort((a, b) => a.seq - b.seq);
-  const ks = Object.values(steps).map((x) => x.status);
-  const overall: OverallStatus = ks.includes("late")
-    ? "late"
-    : ks.includes("run")
-      ? "run"
-      : ks.includes("partial")
-        ? "partial"
-        : ks.includes("fail")
-          ? "fail"
-          : "ok";
+  const ks = new Set(Object.values(steps).map((x) => x.status));
+  const overall = OVERALL_ORDER.find((k) => ks.has(k)) ?? "ok";
 
-  // Điểm gãy: ưu tiên chỗ kẹt / lỗi (sớm nhất theo thứ tự bước), rồi mới tới chỗ xong một phần
-  const brk =
-    ordered.find((s) => ["late", "fail"].includes(steps[s.stepCode].status)) ??
-    ordered.find((s) => steps[s.stepCode].status === "partial");
+  const firstOf = (k: string) => ordered.find((s) => steps[s.stepCode]?.status === k);
+  const brk = firstOf("late") ?? firstOf("fail") ?? firstOf("partial");
   let breakPoint: JourneyEval["breakPoint"];
   if (brk) {
     const st = steps[brk.stepCode];
@@ -151,16 +191,16 @@ export function verdict(
   return { overall, breakPoint };
 }
 
-/** Các bước đã chọn ở điểm rẽ nhánh (tên bước), để hiện "Nhánh: Trừ Túi Thần Tài" */
-export function branchTitles(flow: FlowVersion, events: StepEvent[]): string[] {
+/** Các bước đã chọn ở điểm rẽ nhánh (tên bước), để hiện "Nhánh: Trừ Túi Thần Tài". Lấy từ đường đã đi */
+export function branchTitles(flow: FlowVersion, usedEdges: string[]): string[] {
   const out = outEdges(flow);
   const names: string[] = [];
-  events.forEach((e) => {
-    if (e.nextStep && (out[e.stepCode] ?? []).length > 1)
-      e.nextStep.forEach((n) => {
-        const t = flow.steps.find((s) => s.stepCode === n)?.title ?? n;
-        if (!names.includes(t)) names.push(t);
-      });
+  usedEdges.forEach((k) => {
+    const [a, b] = k.split(">");
+    if ((out[a] ?? []).length > 1) {
+      const t = flow.steps.find((s) => s.stepCode === b)?.title ?? b;
+      if (!names.includes(t)) names.push(t);
+    }
   });
   return names;
 }
@@ -188,4 +228,20 @@ export function runTime(jd: JourneyDetail): { ran: number; live: boolean } {
   }
   if (curB > curA) ran += curB - curA;
   return { ran, live };
+}
+
+/**
+ * Các bước mang trạng thái chung của hành trình, theo thứ tự trên sơ đồ (seq).
+ * Dải trạng thái ghi tên bước, hoặc tổng số bước nếu nhiều ("Lỗi tại 2 bước"); "Xem bước" và bước chọn sẵn khi mở trang trỏ vào bước đầu tiên.
+ * Đang chờ sau điểm rẽ nhánh (chưa biết nhánh) thì các nhánh gộp thành chính bước rẽ nhánh: dải ghi "Kẹt sau X".
+ * Thành công thì rỗng.
+ */
+export function focusSteps(jd: JourneyDetail): string[] {
+  const o = jd.eval.overall;
+  if (o === "ok") return [];
+  const codes = [...jd.flow.steps]
+    .sort((a, b) => a.seq - b.seq)
+    .filter((s) => jd.eval.steps[s.stepCode]?.status === o)
+    .map((s) => jd.eval.steps[s.stepCode].waitAfter ?? s.stepCode);
+  return [...new Set(codes)];
 }

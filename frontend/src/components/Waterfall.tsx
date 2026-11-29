@@ -20,9 +20,11 @@ export function Waterfall({ jd, selected, onSelect }: { jd: JourneyDetail; selec
     .map((s) => {
       const x = jd.eval.steps[s.stepCode];
       const waiting = x.startedAt === undefined;
-      const ms = waiting ? now - (x.waitingSince ?? now) : x.endedAt! - x.startedAt!;
+      // Đã có event nhưng không có giờ kết thúc (ended_at rỗng): không tính được thời gian, không vẽ thanh
+      const unknown = !waiting && x.endedAt === undefined;
+      const ms = waiting ? now - (x.waitingSince ?? now) : unknown ? 0 : x.endedAt! - x.startedAt!;
       const tone: Tone = ms > s.slaMs ? "over" : "ok";
-      return { s, ms, tone, waiting, ratio: ms / s.slaMs };
+      return { s, ms, tone, waiting, unknown, ratio: ms / s.slaMs };
     });
 
   return (
@@ -37,7 +39,7 @@ export function Waterfall({ jd, selected, onSelect }: { jd: JourneyDetail; selec
         <span className="r">Thực tế</span>
         <span className="r">SLA</span>
       </div>
-      {rows.map(({ s, ms, tone, ratio, waiting }) => (
+      {rows.map(({ s, ms, tone, ratio, waiting, unknown }) => (
         <button
           type="button"
           key={s.stepCode}
@@ -45,14 +47,14 @@ export function Waterfall({ jd, selected, onSelect }: { jd: JourneyDetail; selec
           onClick={() => onSelect(s.stepCode)}
         >
           <span className="gauge-label">{s.title}</span>
-          <span className="gauge-track" role="img" aria-label={`${fmtDur(ms)} trên hạn ${fmtDur(s.slaMs)}`}>
-            <span className="gauge-bar" style={{ width: `${Math.max(Math.min(ratio / 2, 1) * 100, 1.5)}%` }} />
+          <span className="gauge-track" role="img" aria-label={unknown ? "Không có giờ kết thúc" : `${fmtDur(ms)} trên hạn ${fmtDur(s.slaMs)}`}>
+            {unknown ? null : <span className="gauge-bar" style={{ width: `${Math.max(Math.min(ratio / 2, 1) * 100, 1.5)}%` }} />}
             <span className="gauge-sla" />
             {ratio > 2 ? <span className="gauge-cap" title="Chậm gấp đôi SLA trở lên" /> : null}
           </span>
           <span className="gauge-val r num">
             {waiting ? <Icon name="loader" size={13} className="spin live-spin" /> : null}
-            {fmtDur(ms)}
+            {unknown ? <span className="muted">—</span> : fmtDur(ms)}
           </span>
           <span className="gauge-sla-v r num">{fmtDur(s.slaMs)}</span>
         </button>

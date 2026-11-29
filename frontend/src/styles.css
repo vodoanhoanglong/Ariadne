@@ -89,11 +89,6 @@ input { font: inherit; color: var(--ink); }
 .nav-item small { display: block; font-size: 11px; font-weight: 400; color: var(--muted); opacity: .85; }
 .nav-item:hover { background: var(--surface); color: var(--ink); }
 .nav-item[aria-current="page"] { background: var(--accent-soft); border-color: var(--accent-line); color: var(--accent-ink); font-weight: 600; }
-.side-foot { margin-top: auto; display: grid; gap: 8px; padding: 12px 10px 4px; border-top: 1px dashed var(--line); }
-.mock-tag { justify-self: start; font-size: 11px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--warn); background: var(--warn-soft); border-radius: 99px; padding: 2px 9px; }
-.mock-tag.live { color: var(--ok); background: var(--ok-soft); }
-.clock { font-size: 11.5px; color: var(--muted); }
-.clock b { display: block; font-family: var(--font-mono); font-size: 12.5px; color: var(--ink); font-weight: 500; }
 
 .main { min-width: 0; padding: 26px 32px 64px; }
 .page { max-width: 1040px; margin: 0 auto; display: grid; gap: 18px; }
@@ -763,6 +758,16 @@ a.srow:hover { background: var(--surface); }
 .code-tag { font: 11.5px var(--font-mono); color: var(--ink); background: none; border: 1px dashed var(--line-strong); border-radius: 6px; padding: 1px 7px; white-space: nowrap; }
 .kid-badge { display: inline-flex; align-items: center; gap: 4px; height: 22px; padding: 0 7px; border-radius: 6px; background: var(--run-soft); color: var(--run); }
 .kid-badge b { font-size: 11.5px; font-weight: 700; }
+.kid-badge { position: relative; cursor: help; }
+/* Chú thích của ô hành trình con: bong bóng nhỏ phía trên ô, cùng nền / viền với popup Chú thích */
+.kid-tip { position: fixed; z-index: 60; transform: translate(-50%, -100%); width: 240px; max-width: calc(100vw - 32px); display: grid; gap: 3px; padding: 9px 11px; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 12px 32px rgba(40, 10, 30, .14), 0 2px 6px rgba(40, 10, 30, .06); font-size: 12.5px; line-height: 1.4; color: var(--ink); text-align: left; white-space: normal; cursor: default; pointer-events: none; animation: kid-tip-in .14s ease-out; }
+.kid-tip b { font-size: 12.5px; font-weight: 600; }
+.kid-tip > span { color: var(--muted); }
+.kid-tip::after { content: ""; position: absolute; left: 50%; bottom: -6px; width: 10px; height: 10px; margin-left: -5px; background: var(--bg); border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); transform: rotate(45deg); }
+.kid-tip.is-below { transform: translateX(-50%); }
+.kid-tip.is-below::after { bottom: auto; top: -6px; border: 0; border-left: 1px solid var(--line); border-top: 1px solid var(--line); }
+@keyframes kid-tip-in { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .kid-tip { animation: none; } }
 .sstat { display: inline-flex; align-items: center; gap: 8px; font-size: 13.5px; font-weight: 600; }
 .sstat i { width: 8px; height: 8px; border-radius: 99px; background: var(--c); flex: none; }
 .srow-time { display: grid; gap: 2px; }
@@ -947,7 +952,7 @@ button.gauge-row:hover { background: var(--surface); }
 
 /* Các lần chạy */
 
-/* Chi tiết kỹ thuật */
+/* Khối Chi tiết của bước */
 .tech { border: 1px solid var(--line); border-radius: 10px; background: var(--bg); overflow: hidden; }
 .tech > summary { display: flex; align-items: center; gap: 10px; padding: 11px 14px; cursor: pointer; list-style: none; }
 .tech > summary::-webkit-details-marker { display: none; }
@@ -978,11 +983,14 @@ button.gauge-row:hover { background: var(--surface); }
 .sd-runs .c { text-align: center; width: 1%; }
 .sd-runs .r { text-align: right; }
 .sd-runs .sd-state { font-size: 12.5px; }
-.sd-kid { display: inline-flex; align-items: center; gap: 8px; font: inherit; font-size: 13.5px; font-weight: 600; color: var(--ink); background: none; border: 0; padding: 0; cursor: pointer; text-align: left; }
-.sd-kid > svg:first-child { color: var(--accent); }
-.sd-kid > svg:last-child { color: var(--muted); }
-.sd-kid:hover > span:nth-child(2) { text-decoration: underline; text-underline-offset: 3px; }
-.sd-kid .sd-state { font-size: 12.5px; font-weight: 500; color: var(--muted); }
+/* Hành trình con trong khối Kết quả: link nhảy xuống bảng Hành trình con cuối trang (mũi tên chỉ xuống) */
+.sd-jump { display: inline-flex; align-items: center; gap: 6px; padding: 0; font: inherit; font-size: 13.5px; font-weight: 600; color: var(--ink); background: none; border: 0; cursor: pointer; text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 3px; }
+.sd-jump > svg { transform: rotate(90deg); color: var(--muted); }
+.sd-jump:hover { color: var(--accent-ink); text-decoration-color: var(--accent); }
+.sd-jump:hover > svg { color: var(--accent); }
+/* Dòng hành trình con vừa được nhảy tới: tô sáng một lúc rồi tắt dần */
+.jkid { transition: background-color .6s ease; }
+.jkid.is-flash { background: var(--accent-soft); transition: none; }
 
 /* Khối Hành trình con trên trang hành trình */
 .jkids { padding: 0; overflow: hidden; }
@@ -994,7 +1002,9 @@ a.jkid:hover { background: var(--surface); }
 .jkid-flow { display: flex; align-items: center; gap: 9px; min-width: 0; flex-wrap: wrap; }
 .jkid-flow > svg { color: var(--accent); }
 .jkid-flow b { font-weight: 600; font-size: 14px; }
-.jkid-from { font-size: 13.5px; color: var(--muted); }
+/* Ô tên + code trong bảng Hành trình con (cột Luồng và Gọi từ bước): tên trên, code dưới */
+.jkid-nc { display: grid; gap: 4px; justify-items: start; min-width: 0; }
+.jkid-nc b { font-weight: 600; font-size: 14px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 
 @media (max-width: 900px) {
@@ -1085,8 +1095,10 @@ a.jkid:hover { background: var(--surface); }
 .act-chev { color: var(--muted); flex: none; }
 .jhead-notes { grid-template-columns: minmax(0, 1fr); min-width: 0; }
 /* Hành trình cha: một dòng trong khối riêng */
-.jparent { display: grid; grid-template-columns: minmax(0, 1fr) auto 20px; gap: 16px; align-items: center; padding: 13px 18px; color: var(--ink); border-top: 1px solid var(--line); }
+.jparent { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 16px; align-items: center; padding: 13px 18px; color: var(--ink); border-top: 1px solid var(--line); }
 a.jparent:hover { background: var(--surface); }
+.jparent-back { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 8px; border: 1px solid var(--line); color: var(--muted); }
+a.jparent:hover .jparent-back { color: var(--ink); border-color: var(--line-strong); }
 
 /* Lời gọi phụ: cả dòng bấm được */
 .calls-t .call-row { cursor: pointer; }
@@ -1115,3 +1127,37 @@ a.jparent:hover { background: var(--surface); }
 .modal-section { display: grid; gap: 4px; margin-top: 10px; padding-top: 14px; border-top: 1px solid var(--line); }
 .modal-section-title { font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
 .modal-rows dd.mono { font-family: var(--font-mono); font-size: 12.5px; }
+/* Giá trị extra là object / mảng: JSON thu gọn một dòng, xuống dòng ở bất kỳ đâu nếu dài */
+.extra-json { font-family: var(--font-mono, ui-monospace, monospace); font-size: 12px; color: var(--ink); overflow-wrap: anywhere; white-space: pre-wrap; }
+/* Ô chọn lần chạy trong khối Chi tiết (bước chạy nhiều lần): nhãn · select · số lần */
+
+/* Khối Chi tiết: tab Data / Gọi bên khác, bảng các event, gợi ý khi rê chuột */
+.tscroll { overflow-x: auto; }
+.nowrap { white-space: nowrap; }
+.hint { display: inline-flex; align-items: center; gap: 3px; color: var(--muted); cursor: help; border-radius: 5px; }
+.hint:hover, .hint:focus-visible { color: var(--ink); }
+.hint:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.hint-tip { z-index: 120; }
+.retry-badge { height: 20px; padding: 0 7px; border-radius: 99px; color: var(--warn); background: var(--warn-soft); font-size: 11px; }
+.retry-badge:hover, .retry-badge:focus-visible { color: var(--warn); }
+.retry-badge b { font-weight: 700; }
+.unmapped { color: var(--warn); }
+.unmapped:hover, .unmapped:focus-visible { color: var(--warn); }
+.tab-count.is-bad, .tech-tabs button[aria-selected="true"] .tab-count.is-bad { color: var(--risk); background: var(--risk-soft); border-color: transparent; opacity: 1; }
+.ev-data { display: grid; gap: 8px; }
+.ev-data .sd-rows dt.mono { font-family: var(--font-mono); font-size: 12px; }
+.copyable.is-block { display: flex; width: 100%; padding: 8px 10px; border-radius: 8px; }
+.copyable.is-block .mono { flex: 1; text-align: left; font-size: 13px; white-space: normal; overflow-wrap: anywhere; }
+.call-res { display: inline-flex; align-items: center; gap: 6px; }
+.run-calls { display: inline-flex; align-items: center; gap: 6px; }
+.run-calls.is-bad > .num { color: var(--risk); font-weight: 700; }
+.runs-t td { vertical-align: middle; }
+.retry-list { margin-top: 14px; display: grid; gap: 8px; }
+.retry-list h4 { margin: 0; font-size: 12.5px; font-weight: 600; color: var(--muted); }
+.modal-back { margin-left: -8px; }
+.modal .tech-panel { margin-top: 2px; }
+.retry-list .ttable thead th { white-space: nowrap; }
+.hint-tip { background: var(--surface); }
+.hint-tip::after { background: var(--surface); }
+.side-foot { margin-top: auto; padding: 12px 10px 4px; border-top: 1px dashed var(--line); }
+.side-team { font-size: 13px; font-weight: 600; color: var(--muted); letter-spacing: .02em; }

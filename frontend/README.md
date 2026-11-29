@@ -33,7 +33,8 @@ Giờ demo cố định `25/11/2026 10:44:00` để trạng thái "quá SLA" lu�
 | Mã khách hàng `10562938` | PAY_INAPP đi qua Xử lý pending: Gạch nợ chưa có phản hồi, hỏi lại 3 lần, EVN xác nhận sau 5 phút, Thành công |
 | Catalog → PAY_INAPP | v4 đang chạy từ 10:30; hành trình 10:20 (`10293847`) theo v3 vì bắt đầu trước 10:30, hành trình 10:41 theo v4 |
 | Catalog → PAY_INAPP v5 (nháp) | Có thêm bước: bản đồ nhắc "chỉ publish sau khi deploy xong". Bấm Publish thì v4 tự ngừng đúng giờ đó |
-| Mã khách hàng `10715364` | PAY_INAPP 4 hóa đơn: Gạch nợ hỏng 3/4 lần với 2 loại lỗi, 3 lần hoàn tiền |
+| Mã khách hàng `10829475` | Kẹt sau điểm rẽ nhánh: Gạch nợ xong nhưng chưa có Thành công / Xử lý pending / Hoàn tiền, quá 10 phút → "Kẹt sau Gạch nợ" |
+| Mã khách hàng `10715364` | PAY_INAPP 4 hóa đơn: Gạch nợ 5 event (mở phiên lô không TID + 4 hóa đơn, một hóa đơn có gọi lại), hỏng 3 với 2 loại lỗi (`2/5`), 3 lần hoàn tiền. Bước Sau giao dịch: lỗi phụ Khuyến mãi, `extra` lồng nhau (kết quả từng hóa đơn) và `ended_at` rỗng. Hai bước Xong một phần nên dải trạng thái ghi "Lỗi một phần tại 2 bước" |
 | Catalog → CASHIN v3 (nháp) | So với v2: bỏ bước Gửi NAPAS (khối mờ, gạch ngang), Khởi tạo lệnh nới SLA (bước sửa), đường mới Khởi tạo lệnh → OTP |
 
 ## Cấu trúc
@@ -43,7 +44,7 @@ src/
   types.ts              Kiểu dữ liệu = hợp đồng FE ↔ BE
   api/client.ts         Interface AriadneApi + chọn mock hay http
   api/http.ts           Gọi REST thật (chưa có BE)
-  api/mock/data.ts      Team, component, flow version, journey, event, trace, kết luận agent
+  api/mock/data.ts      Team, component, flow version, journey, event (kèm lời gọi phụ), kết luận agent
   api/mock/index.ts     Mock API, cùng chữ ký với BE
   domain/version.ts     Chọn version của hành trình theo giờ bắt đầu và khoảng hiệu lực (BE port lại)
   domain/evaluate.ts    Tính trạng thái từng trạm và điểm gãy lúc xem (BE port lại logic này)
@@ -54,7 +55,9 @@ src/
 
 ## Nối BE
 
-Chạy với `VITE_API=http`. Dev server proxy `/api` sang `http://127.0.0.1:8080`, hoặc đặt `VITE_API_BASE`.
+Bản nộp lần này chạy bằng mock, không cần BE. Khung BE ở [`backend/`](../backend/README.md) (Docker Compose: Postgres, StarRocks, API) đã khai báo đủ các route dưới đây nhưng **chưa cài đặt** (trả 501), chưa chạy thử.
+
+Khi BE xong: chạy với `VITE_API=http`. Dev server proxy `/api` sang `http://127.0.0.1:8080`, hoặc đặt `VITE_API_BASE=http://localhost:8080`.
 
 | Method | Path | Trả về (`types.ts`) |
 |---|---|---|
@@ -62,8 +65,7 @@ Chạy với `VITE_API=http`. Dev server proxy `/api` sang `http://127.0.0.1:808
 | GET | `/api/flows/:code/versions/:ver` | `FlowVersion` |
 | GET | `/api/journeys?mode=agent\|tid\|journey&q=&from=&to=` | `JourneySummary[]` (gốc, kèm `children`) |
 | GET | `/api/journeys/recent?limit=` | `JourneySummary[]` (hành trình gốc mới nhất, cho màn tra cứu lúc mở) |
-| GET | `/api/journeys/:id` | `JourneyDetail` (đã tính `eval`, kèm `children`, `parent`) |
-| GET | `/api/traces/:traceId` | `TraceCall[]` |
+| GET | `/api/journeys/:id` | `JourneyDetail` (đã tính `eval`, kèm `children`, `parent`; mỗi event mang sẵn `calls` = lời gọi phụ) |
 | GET | `/api/journeys/:id/agent` | `AgentSummary` |
 | POST | `/api/flows/:code/versions/:ver/publish` | `FlowSummary` (bản nháp thành bản đang chạy; bản đang chạy cũ tự ngừng) |
 | PATCH | `/api/teams/:code` | `Team` |
@@ -105,4 +107,4 @@ Trong lúc đang deploy, hành trình rơi vào khoảng giao thoa có thể có
 
 Event không mất, chỉ không được vẽ. **Nguồn sự thật** khi cần đối chiếu: bảng event của Ariadne (`journey_step_event`) hoặc log, trace của service. Mất event do produce lỗi thì service tự retry khi produce.
 
-BE tính `JourneyEval` theo `domain/evaluate.ts`: đi từ bước đầu theo cạnh và `nextStep`, bước nhiều TID thành "x/y", bước chưa có event so với `sla_ms` tính từ `ended_at` bước trước, team trạm gãy lấy theo `error.component`.
+BE tính `JourneyEval` theo `domain/evaluate.ts`: ghép đường đã đi từ event và cạnh (service không gửi `next_step`; bước rẽ nhánh chưa có nhánh nào thì chờ mọi nhánh, hạn theo SLA lớn nhất), bước nhiều TID thành "x/y", bước chưa có event so với `sla_ms` tính từ `ended_at` bước trước, team trạm gãy lấy theo `error.component`. Trạng thái chung ưu tiên Kẹt → Lỗi → Đang chạy → Xong một phần → Thành công; điểm gãy là bước Kẹt, rồi Lỗi, rồi Xong một phần đầu tiên theo `seq`.

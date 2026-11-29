@@ -4,21 +4,22 @@
  *     Một dải nói ngay chuyện chính: kẹt / lỗi ở bước nào, team nào lo; hoặc đã xong.
  *     Đặt cạnh kết luận của agent trên cùng một hàng: hai thứ người xem nhìn đầu tiên.
  *  2. Đường đi trên sơ đồ; bấm một bước để xem chi tiết ngay bên dưới.
- *  3. Hành trình con (nếu có) ở khối riêng, không vẽ chung sơ đồ: mỗi dòng một hành trình, bấm để mở.
- *  4. Thời gian từng bước ở cuối trang.
+ *  3. Thời gian từng bước.
+ *  4. Hành trình con (nếu có), khối riêng, không vẽ chung sơ đồ: mỗi dòng một hành trình, bấm để mở.
+ *     Khối Kết quả của bước gọi chỉ có link nhảy xuống bảng này (không lặp lại danh sách).
+ *  5. Hành trình cha (nếu có) ở dưới cùng.
  */
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { api } from "../api/client";
-import type { JourneyDetail } from "../types";
+import type { JourneyDetail, OverallStatus } from "../types";
 import { fmtDay, fmtDur, fmtTime, OVERALL_LABEL } from "../lib/format";
-import { flowHref, go, journeyHref, useAsync } from "../lib/hooks";
+import { flowHref, journeyHref, useAsync } from "../lib/hooks";
 import { Icon } from "../components/Icon";
 import { Pipeline, PipelineLegend } from "../components/Pipeline";
 import { StepPanel } from "../components/StepPanel";
-import { ErrCode } from "../components/ErrCode";
 import { Waterfall, WaterfallLegend } from "../components/Waterfall";
 import { AgentCard } from "../components/AgentCard";
-import { runTime } from "../domain/evaluate";
+import { focusSteps, runTime } from "../domain/evaluate";
 import { SetupCode } from "../components/SetupCode";
 
 export function JourneyPage({ id, step }: { id: string; step?: string }) {
@@ -27,12 +28,22 @@ export function JourneyPage({ id, step }: { id: string; step?: string }) {
 
   useEffect(() => {
     if (!jd) return;
-    const running = Object.values(jd.eval.steps).find((x) => x.status === "run")?.stepCode;
-    setSel(step ?? jd.eval.breakPoint?.stepCode ?? running ?? jd.eval.initStep);
+    // Mở trang: chọn sẵn bước đầu tiên mang trạng thái chung (cùng bước với "Xem bước" ở dải trạng thái)
+    setSel(step ?? focusSteps(jd)[0] ?? jd.eval.initStep);
   }, [jd, step]);
 
   const onSelect = useCallback((_jid: string, s: string) => setSel(s), []);
-  const onOpen = useCallback((jid: string) => go(journeyHref(jid)), []);
+  // Bấm "N hành trình con" ở khối Kết quả: cuộn xuống bảng Hành trình con, tô sáng các dòng gọi từ bước đó một lúc
+  const [flash, setFlash] = useState<string | null>(null);
+  useEffect(() => {
+    if (!flash) return;
+    const t = window.setTimeout(() => setFlash(null), 1800);
+    return () => window.clearTimeout(t);
+  }, [flash]);
+  const showChildren = useCallback((s: string) => {
+    document.getElementById("journey-children")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    setFlash(s);
+  }, []);
   const showStep = (s: string) => {
     setSel(s);
     setTimeout(() => document.querySelector(".sdetail")?.scrollIntoView({ behavior: "smooth", block: "start" }), 50);
@@ -76,11 +87,9 @@ export function JourneyPage({ id, step }: { id: string; step?: string }) {
           selected={`${jd.journey.journeyId}:${selStep}`}
           onSelect={onSelect}
         />
-        <StepPanel jd={jd} stepCode={selStep} onOpenJourney={onOpen} />
+        <StepPanel jd={jd} stepCode={selStep} onShowChildren={showChildren} />
       </section>
 
-      {jd.parent ? <ParentJourney jd={jd} /> : null}
-      {jd.children.length ? <ChildJourneys jd={jd} /> : null}
 
       <section className="card jtime">
         <div className="card-head">
@@ -89,6 +98,9 @@ export function JourneyPage({ id, step }: { id: string; step?: string }) {
         </div>
         <Waterfall jd={jd} selected={selStep} onSelect={showStep} />
       </section>
+
+      {jd.children.length ? <ChildJourneys jd={jd} flash={flash} /> : null}
+      {jd.parent ? <ParentJourney jd={jd} /> : null}
     </div>
   );
 }
@@ -165,7 +177,7 @@ function Header({ jd, onShowStep }: { jd: JourneyDetail; onShowStep: (s: string)
   );
 }
 
-/** Hành trình cha: khối riêng dưới sơ đồ, cùng chỗ với khối Hành trình con. Bấm để mở hành trình cha tại bước đã gọi */
+/** Hành trình cha: khối riêng ở dưới cùng trang. Bấm để mở hành trình cha tại bước đã gọi */
 function ParentJourney({ jd }: { jd: JourneyDetail }) {
   const p = jd.parent!;
   return (
@@ -173,25 +185,30 @@ function ParentJourney({ jd }: { jd: JourneyDetail }) {
       <div className="card-head">
         <h2>Hành trình cha</h2>
       </div>
-      <a className="jparent" href={journeyHref(p.journeyId, jd.journey.parentStepCode)}>
+      {/* Chỉ một mũi tên trở về, không cần chữ; tên bước đã gọi nằm ở nhãn cho trình đọc màn hình và tooltip */}
+      <a
+        className="jparent"
+        href={journeyHref(p.journeyId, jd.journey.parentStepCode)}
+        title={`Về hành trình cha, bước ${p.stepTitle}`}
+        aria-label={`Về hành trình cha ${p.flowName}, bước ${p.stepTitle}`}
+      >
         <span className="jkid-flow">
           <Icon name="layers" size={15} />
           <b>{p.flowName}</b>
           <code className="code-tag">{p.flowCode}</code>
         </span>
-        <span className="jkid-from">Gọi từ bước {p.stepTitle}</span>
-        <span className="srow-chev">
-          <Icon name="next" size={16} />
+        <span className="jparent-back">
+          <Icon name="return" size={15} />
         </span>
       </a>
     </section>
   );
 }
 
-/** Hành trình con: khối riêng dưới sơ đồ. Mỗi dòng: luồng nào, gọi từ bước nào, tình trạng, lúc nào, bao lâu */
-function ChildJourneys({ jd }: { jd: JourneyDetail }) {
+/** Hành trình con: khối riêng ở cuối trang. Mỗi dòng: luồng nào, gọi từ bước nào, tình trạng, lúc nào, bao lâu */
+function ChildJourneys({ jd, flash }: { jd: JourneyDetail; flash: string | null }) {
   return (
-    <section className="card jkids">
+    <section className="card jkids" id="journey-children">
       <div className="card-head">
         <h2>Hành trình con</h2>
         <span className="scount">{jd.children.length}</span>
@@ -209,13 +226,20 @@ function ChildJourneys({ jd }: { jd: JourneyDetail }) {
         const start = Date.parse(c.journey.startedAt);
         const { ran, live } = runTime(c);
         return (
-          <a key={c.journey.journeyId} className={`jkid s-${c.eval.overall}`} href={journeyHref(c.journey.journeyId)}>
-            <span className="jkid-flow">
-              <Icon name="layers" size={15} />
+          <a
+            key={c.journey.journeyId}
+            className={`jkid s-${c.eval.overall}${flash && flash === c.journey.parentStepCode ? " is-flash" : ""}`}
+            href={journeyHref(c.journey.journeyId)}
+          >
+            {/* Bảng không lặp icon ở từng dòng. Luồng và bước gọi cùng một kiểu: tên trên, code dưới */}
+            <span className="jkid-nc jkid-flow">
               <b>{c.flow.name}</b>
               <code className="code-tag">{c.flow.flowCode}</code>
             </span>
-            <span className="jkid-from">{from?.title ?? c.journey.parentStepCode}</span>
+            <span className="jkid-nc">
+              <b>{from?.title ?? c.journey.parentStepCode}</b>
+              <code className="code-tag">{c.journey.parentStepCode}</code>
+            </span>
             <span className="sstat">
               <i />
               {OVERALL_LABEL[c.eval.overall as keyof typeof OVERALL_LABEL]}
@@ -235,56 +259,39 @@ function ChildJourneys({ jd }: { jd: JourneyDetail }) {
   );
 }
 
-/** Dải nói chuyện chính của hành trình, một dòng: gãy ở đâu / đang chạy ở đâu / đã xong. Chi tiết xem ở "Xem bước" */
+/**
+ * Dải trạng thái chung: một dòng, cùng một kiểu cho mọi biến thể (icon + chữ + "Xem bước"). Không liệt kê lỗi, không mã lỗi:
+ * muốn biết chi tiết thì bấm "Xem bước" (trỏ vào bước đầu tiên mang trạng thái chung) hoặc nhìn sơ đồ.
+ * Nhiều bước cùng trạng thái chung thì ghi tổng số bước thay cho tên ("Lỗi tại 2 bước") để CS biết không chỉ một chỗ.
+ */
+const NOTE: Record<OverallStatus, { tone: string; icon: string; verb: string; after?: string }> = {
+  late: { tone: "t-risk", icon: "clock", verb: "Kẹt tại", after: "Kẹt sau" },
+  fail: { tone: "t-risk", icon: "alert", verb: "Lỗi tại" },
+  run: { tone: "t-switch", icon: "loader", verb: "Đang chạy ở", after: "Đang chạy sau" },
+  partial: { tone: "t-draft", icon: "alert", verb: "Lỗi một phần tại" },
+  ok: { tone: "t-ok", icon: "check", verb: "Hoàn tất" },
+};
+
 function MainNote({ jd, onShowStep }: { jd: JourneyDetail; onShowStep: (s: string) => void }) {
-  const b = jd.eval.breakPoint;
-  const run = Object.values(jd.eval.steps).find((x) => x.status === "run");
-  const titleOf = (code: string) => jd.flow.steps.find((s) => s.stepCode === code)?.title ?? code;
-  let tone = "t-ok";
-  let icon = "check";
-  let text: ReactNode = (
-    <>
-      <b>Hoàn tất</b>, không có bước lỗi
-    </>
-  );
-  let tag: ReactNode = null;
-  let stepToShow: string | undefined;
-  if (b) {
-    const st = jd.eval.steps[b.stepCode];
-    tone = b.status === "partial" ? "t-draft" : "t-risk";
-    icon = b.status === "late" ? "clock" : "alert";
-    const verb = b.status === "late" ? "Kẹt tại" : b.status === "partial" ? "Lỗi một phần tại" : "Lỗi tại";
-    text = (
-      <b>
-        {verb} {b.title}
-      </b>
-    );
-    // Một tag cùng kiểu: kẹt thì "Quá SLA", lỗi làm dừng hành trình thì mã lỗi (luôn chỉ một).
-    // Xong một phần có thể nhiều mã lỗi nên không hiện ở đây, bấm "Xem bước" để xem chi tiết.
-    tag =
-      b.status === "late" && st ? (
-        <ErrCode code="Quá SLA" tone="risk" mono={false} />
-      ) : b.status === "fail" && b.errorCode ? (
-        <ErrCode code={b.errorCode} tone="risk" />
-      ) : null;
-    stepToShow = b.stepCode;
-  } else if (run) {
-    tone = "t-switch";
-    icon = "loader";
-    text = (
-      <>
-        Đang chạy ở <b>{titleOf(run.stepCode)}</b>
-      </>
-    );
-    stepToShow = run.stepCode;
-  }
+  const n = NOTE[jd.eval.overall];
+  const focus = focusSteps(jd);
+  const first = focus[0];
+  // Một bước thì gọi tên bước; nhiều bước cùng trạng thái thì ghi tổng số bước ("Lỗi một phần tại 2 bước").
+  // Xem bước vẫn trỏ vào bước đầu tiên, các bước còn lại nhìn trên sơ đồ.
+  const title = focus.length > 1 ? `${focus.length} bước` : first ? (jd.flow.steps.find((s) => s.stepCode === first)?.title ?? first) : undefined;
+  // Bước đầu tiên là bước rẽ nhánh đã xong (đang chờ một trong các nhánh): "Đang chạy sau X" / "Kẹt sau X"
+  const verb = first && jd.eval.steps[first]?.status !== jd.eval.overall && n.after ? n.after : n.verb;
   return (
-    <div className={`vnote vnote-one ${tone}`}>
-      <Icon name={icon} size={15} className={icon === "loader" ? "spin" : undefined} />
-      <span className="vnote-text">{text}</span>
-      {tag}
-      {stepToShow ? (
-        <button type="button" className="vnote-act" onClick={() => onShowStep(stepToShow!)}>
+    <div className={`vnote vnote-one ${n.tone}`}>
+      <Icon name={n.icon} size={15} className={n.icon === "loader" ? "spin" : undefined} />
+      <span className="vnote-text">
+        <b>
+          {verb}
+          {title ? ` ${title}` : ""}
+        </b>
+      </span>
+      {first ? (
+        <button type="button" className="vnote-act" onClick={() => onShowStep(first)}>
           Xem bước <Icon name="next" size={13} />
         </button>
       ) : null}

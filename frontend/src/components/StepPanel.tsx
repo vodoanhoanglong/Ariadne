@@ -2,21 +2,22 @@
  * Chi tiết một bước của hành trình, một panel hai cột:
  *  - "Kết quả": mỗi thứ một dòng riêng: trạng thái, thời gian so với SLA của riêng bước này, lúc chạy,
  *    mã giao dịch, mã lỗi, nội dung lỗi, lỗi của ai. Bước chạy nhiều lần (mỗi TID một lần) thì thành bảng các lần chạy,
- *    nội dung lỗi từng lần nằm trong "Chi tiết kỹ thuật".
+ *    nội dung lỗi từng lần nằm trong "Chi tiết".
  *  - "Phụ trách": service, team, PIC, kênh trực.
- *  - "Chi tiết kỹ thuật" (đóng sẵn, cho kỹ sư): dữ liệu event, next_step, lời gọi phụ từ trace.
+ *  - "Chi tiết" (đóng sẵn): 1 event thì hai tab Data / Gọi bên khác; nhiều event thì bảng các event, bấm dòng mở popup.
  */
 import { useState } from "react";
-import { api } from "../api/client";
-import type { JourneyDetail, StepEvent, TraceCall } from "../types";
-import { copyText, fmtDur, fmtTime, OVERALL_LABEL, STEP_LABEL } from "../lib/format";
-import { useAsync, useCatalog, useToast } from "../lib/hooks";
+import type { JourneyDetail, StepEvent } from "../types";
+import { groupCalls, type CallGroup } from "../domain/calls";
+import { copyText, fmtDur, fmtTime, STEP_LABEL } from "../lib/format";
+import { useCatalog, useToast } from "../lib/hooks";
 import { Icon } from "./Icon";
 import { SetupCode } from "./SetupCode";
 import { Modal } from "./Modal";
+import { Hint } from "./Hint";
 import { CallResult, ErrCode, errTone, type ErrTone } from "./ErrCode";
 
-export function StepPanel({ jd, stepCode, onOpenJourney }: { jd: JourneyDetail; stepCode: string; onOpenJourney: (id: string) => void }) {
+export function StepPanel({ jd, stepCode, onShowChildren }: { jd: JourneyDetail; stepCode: string; onShowChildren: (stepCode: string) => void }) {
   const { comp, teamOfComp, team } = useCatalog();
   const step = jd.flow.steps.find((s) => s.stepCode === stepCode);
   if (!step) return null;
@@ -32,10 +33,10 @@ export function StepPanel({ jd, stepCode, onOpenJourney }: { jd: JourneyDetail; 
   const actual = waiting ? now - (st.waitingSince ?? now) : st.startedAt !== undefined && st.endedAt !== undefined ? st.endedAt - st.startedAt : undefined;
   // TID của bước (mỗi lần chạy một TID), bỏ trùng
   const tids = [...new Set(st.events.map((e) => e.tid).filter((t): t is string => !!t))];
-  // Lỗi làm hành trình dừng: các event lỗi, bỏ trùng theo mã + service; nth để mở đúng lời gọi khi một service lỗi nhiều lần
-  const stopErrors = st.events
-    .map((e, i) => ({ e, nth: st.events.slice(0, i).filter((x) => x.error && x.error.component === e.error?.component).length }))
-    .filter(({ e }, i, all) => e.error && all.findIndex((x) => x.e.error?.code === e.error!.code && x.e.error?.component === e.error!.component) === i);
+  // Lỗi làm hành trình dừng: các event lỗi, bỏ trùng theo mã + service
+  const stopErrors = st.events.filter(
+    (e, i, all) => e.error && all.findIndex((x) => x.error?.code === e.error!.code && x.error?.component === e.error!.component) === i,
+  );
 
   return (
     <div className="sdetail">
@@ -80,11 +81,12 @@ export function StepPanel({ jd, stepCode, onOpenJourney }: { jd: JourneyDetail; 
                 </dd>
               </div>
             ) : null}
-            {!waiting && st.startedAt !== undefined && st.endedAt !== undefined ? (
+            {!waiting && st.startedAt !== undefined ? (
               <div>
                 <dt>Lúc chạy</dt>
                 <dd className="num">
-                  {fmtTime(st.startedAt)} → {fmtTime(st.endedAt)}
+                  {/* Không có giờ kết thúc (ended_at rỗng) thì hiện "—", và không có dòng Thời gian / SLA */}
+                  {fmtTime(st.startedAt)} → {st.endedAt !== undefined ? fmtTime(st.endedAt) : <span className="muted">—</span>}
                 </dd>
               </div>
             ) : null}
@@ -99,12 +101,12 @@ export function StepPanel({ jd, stepCode, onOpenJourney }: { jd: JourneyDetail; 
               </div>
             ) : null}
             {st.status === "fail" ? (
-              // Chỉ hiện mã lỗi khi bước lỗi làm cả hành trình dừng. Xong một phần thì xem ở Chi tiết kỹ thuật › Lời gọi phụ
+              // Chỉ hiện mã lỗi khi bước lỗi làm cả hành trình dừng. Xong một phần thì xem ở Chi tiết
               <div>
                 <dt>Mã lỗi</dt>
                 <dd className="sd-tids">
-                  {stopErrors.map(({ e, nth }, i) => (
-                    <ErrButton key={i} e={e} tone="risk" nth={nth} />
+                  {stopErrors.map((e, i) => (
+                    <ErrButton key={i} e={e} tone="risk" />
                   ))}
                 </dd>
               </div>
@@ -119,17 +121,11 @@ export function StepPanel({ jd, stepCode, onOpenJourney }: { jd: JourneyDetail; 
               <div>
                 <dt>Hành trình con</dt>
                 <dd>
-                  {kids.map((k) => (
-                    <button type="button" key={k.journey.journeyId} className="sd-kid" onClick={() => onOpenJourney(k.journey.journeyId)}>
-                      <Icon name="layers" size={14} />
-                      <span>{k.flow.name}</span>
-                      <span className={`sd-state s-${k.eval.overall}`}>
-                        <i />
-                        {OVERALL_LABEL[k.eval.overall as keyof typeof OVERALL_LABEL]}
-                      </span>
-                      <Icon name="next" size={14} />
-                    </button>
-                  ))}
+                  {/* Danh sách đầy đủ ở bảng Hành trình con cuối trang: ở đây chỉ là link nhảy xuống, không lặp lại */}
+                  <button type="button" className="sd-jump" onClick={() => onShowChildren(stepCode)}>
+                    {kids.length} hành trình con
+                    <Icon name="next" size={14} />
+                  </button>
                 </dd>
               </div>
             ) : null}
@@ -203,33 +199,21 @@ function SlaMeter({ actual, sla, live }: { actual: number; sla: number; live: bo
 }
 
 /**
- * Mã lỗi bấm được. Lỗi luôn đến từ một lời gọi phụ (error.component), nên bấm vào thì mở đúng popup của lời gọi đó,
- * giống hệt khi bấm dòng đó trong tab "Lời gọi phụ". nth: lỗi thứ mấy cùng service trong bước (bước chạy nhiều lần).
+ * Mã lỗi bấm được. Lỗi luôn đến từ một lời gọi sang service khác (error.component), nên bấm vào thì mở đúng popup của lời gọi đó,
+ * giống hệt khi bấm dòng đó trong tab "Gọi bên khác". Lời gọi lấy từ cột calls của chính event lỗi.
  */
-function ErrButton({ e, tone, run, nth = 0 }: { e: StepEvent; tone: ErrTone; run?: number; nth?: number }) {
+function ErrButton({ e, tone }: { e: StepEvent; tone: ErrTone }) {
   const [open, setOpen] = useState(false);
+  const comp = e.error?.component;
+  const list = groupCalls(e.calls);
+  const call = comp ? (list.find((g) => !g.last.ok && g.last.target === comp) ?? list.find((g) => g.last.target === comp)) : undefined;
   return (
     <>
       <ErrCode code={e.error!.code} tone={tone} onClick={() => setOpen(true)} />
-      {open ? <ErrDetail e={e} tone={tone} run={run} nth={nth} onClose={() => setOpen(false)} /> : null}
+      {open ? <CallModal call={call} ev={e} tone={tone} onClose={() => setOpen(false)} /> : null}
     </>
   );
 }
-
-function ErrDetail({ e, tone, run, nth, onClose }: { e: StepEvent; tone: ErrTone; run?: number; nth: number; onClose: () => void }) {
-  const { data, loading } = useAsync(() => (e.traceId ? api.getTrace(e.traceId) : Promise.resolve([] as TraceCall[])), [e.traceId]);
-  if (loading && !data) return null;
-  const comp = e.error?.component;
-  const list = data ?? [];
-  // Ưu tiên lời gọi cùng TID với event, rồi tới lời gọi lỗi thứ nth của cùng service
-  const call = comp
-    ? (list.find((c) => !c.ok && c.target === comp && !!c.tid && c.tid === e.tid) ??
-      list.filter((c) => !c.ok && c.target === comp)[nth] ??
-      list.find((c) => c.target === comp))
-    : undefined;
-  return <CallDetail call={call} ev={e} tone={tone} run={run} onClose={onClose} />;
-}
-
 
 const initials = (name: string) => {
   const w = name.trim().split(/\s+/);
@@ -249,273 +233,407 @@ export function Person({ name }: { name: string }) {
 }
 
 /**
- * Phần cho kỹ sư, đóng sẵn: hai tab riêng "Dữ liệu event" (bước này gửi gì lên) và "Lời gọi phụ" (trace của bước).
- * Bước chạy nhiều lần thì chọn lần chạy trước; mặc định là lần lỗi đầu tiên để thấy ngay nội dung lỗi.
+ * Khối "Chi tiết" (đóng sẵn). Mỗi dòng event là một lần chạy của bước (khóa step_code + tid, kể cả tid rỗng).
+ *  - Bước có 1 event: hai tab "Data" (event gửi gì lên) và "Gọi bên khác" (cột calls). Bấm một lời gọi mở popup chi tiết.
+ *  - Bước có nhiều event: bảng các event xếp theo giờ. Bấm một dòng mở popup cùng hai tab trên;
+ *    bấm một lời gọi trong popup thì popup chuyển sang chi tiết lời gọi, có nút quay lại.
+ * Mọi dữ liệu có sẵn trong event (StarRocks), không gọi thêm API nào.
  */
 function TechDetails({ events, tone }: { events: StepEvent[]; tone: ErrTone }) {
-  const [tab, setTab] = useState<"event" | "trace">("event");
-  // Lời gọi phụ của cả bước: gộp trace của mọi lần chạy (bỏ trace trùng). Mỗi lời gọi gắn với event của nó (theo TID, không thì theo trace).
-  // Lấy ngay để tab "Lời gọi phụ" có số lượng, không cần mở tab mới biết.
-  const traceIds = [...new Set(events.map((x) => x.traceId).filter((t): t is string => !!t))];
-  const trace = useAsync(
-    () =>
-      Promise.all(traceIds.map((id) => api.getTrace(id).then((cs) => cs.map((c) => ({ c, ev: events.find((x) => c.tid && x.tid === c.tid) ?? events.find((x) => x.traceId === id)! }))))).then(
-        (all) => all.flat(),
-      ),
-    [traceIds.join(",")],
-  );
-  const calls = trace.loading ? undefined : (trace.data ?? []);
+  const runs = [...events].sort((a, b) => Date.parse(a.startedAt) - Date.parse(b.startedAt));
+  const multi = runs.length > 1;
+  const [call, setCall] = useState<CallGroup | null>(null);
   return (
     <details className="tech">
       <summary>
         <Icon name="next" size={13} className="tech-chev" />
-        <span className="tech-title">Chi tiết kỹ thuật</span>
+        <span className="tech-title">Chi tiết</span>
+        {multi ? (
+          <Hint label="Giải thích bảng" tip="Mỗi dòng là một event service gửi lên, xếp theo giờ.">
+            <Icon name="help" size={14} />
+          </Hint>
+        ) : null}
       </summary>
       <div className="tech-body">
-        <div className="tech-panel">
-          <div className="tech-bar">
-            <div className="tech-tabs" role="tablist">
-              <button type="button" role="tab" aria-selected={tab === "event"} onClick={() => setTab("event")}>
-                Dữ liệu event
-              </button>
-              <button type="button" role="tab" aria-selected={tab === "trace"} onClick={() => setTab("trace")}>
-                Lời gọi phụ
-                <TabCount n={calls?.length} />
-              </button>
-            </div>
+        {multi ? (
+          <RunTable runs={runs} tone={tone} />
+        ) : (
+          <div className="tech-panel">
+            <EventTabs ev={runs[0]} tone={tone} onCall={setCall} />
           </div>
-          <div className="tech-pane">
-            {tab === "event" ? (
-              // Dữ liệu event của trạm chính. Chạy nhiều lần thì hiện event mới nhất; event từng lần xem ở popup của dòng tương ứng trong "Lời gọi phụ"
-              <EventTable e={latest(events)} />
-            ) : traceIds.length ? (
-              <TraceCalls traceIds={traceIds} rows={calls} tone={tone} />
-            ) : (
-              <NoCalls />
-            )}
-          </div>
-        </div>
+        )}
       </div>
+      {call ? <CallModal call={call} ev={runs[0]} tone={tone} onClose={() => setCall(null)} /> : null}
     </details>
   );
 }
 
-/** Dữ liệu gốc của một event (trạm chính, hoặc event riêng của một lần chạy trong popup lời gọi phụ) */
-function EventTable({ e }: { e: StepEvent }) {
+/** Tên ngắn của một event: giá trị chuỗi ngắn đầu tiên trong extra (vd hóa đơn "Điện T11") */
+const runHint = (e: StepEvent) => Object.values(e.extra ?? {}).find((v): v is string => typeof v === "string" && v.length <= 24);
+
+/** Bảng các event của bước chạy nhiều lần, xếp theo giờ bắt đầu. Bấm một dòng mở popup của event đó */
+function RunTable({ runs, tone }: { runs: StepEvent[]; tone: ErrTone }) {
+  const [pick, setPick] = useState<StepEvent | null>(null);
   return (
-    <table className="ttable">
-      <tbody>
-        <tr>
-          <th>status</th>
-          <td>{e.status}</td>
-        </tr>
-        {e.tid ? (
-          <tr>
-            <th>tid</th>
-            <td>{e.tid}</td>
-          </tr>
-        ) : null}
-        <tr>
-          <th>started_at → ended_at</th>
-          <td>
-            {fmtTime(e.startedAt)} → {fmtTime(e.endedAt)}
-          </td>
-        </tr>
-        {e.nextStep ? (
-          <tr>
-            <th>next_step</th>
-            <td>{e.nextStep.join(", ")}</td>
-          </tr>
-        ) : null}
-        {e.error ? (
-          <>
-            <tr>
-              <th>error.code</th>
-              <td>{e.error.code}</td>
-            </tr>
-            <tr>
-              <th>error.message</th>
-              <td>{e.error.message}</td>
-            </tr>
-            {e.error.component ? (
-              <tr>
-                <th>error.component</th>
-                <td>{e.error.component}</td>
-              </tr>
-            ) : null}
-          </>
-        ) : null}
-        {Object.entries(e.extra ?? {}).map(([k, v]) => (
-          <tr key={k}>
-            <th>extra.{k}</th>
-            <td>{String(v)}</td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
-  );
-}
-
-/** Event mới nhất của trạm (theo giờ kết thúc) */
-const latest = (events: StepEvent[]) => events.reduce((a, b) => (Date.parse(b.endedAt) >= Date.parse(a.endedAt) ? b : a));
-
-function NoCalls() {
-  return (
-    <div className="tech-none">
-      <Icon name="route" size={20} />
-      <b>Không có lời gọi phụ</b>
-      <span>Bước này không gọi sang service nào khác.</span>
-    </div>
-  );
-}
-
-/** Số đếm sau tên tab: đang tải thì là ô mờ cùng cỡ, 0 thì nhạt. Màu trung tính, không báo lỗi */
-function TabCount({ n }: { n?: number }) {
-  if (n === undefined) return <span className="tab-count is-loading" aria-hidden="true" />;
-  return <span className={`tab-count num${n === 0 ? " is-zero" : ""}`}>{n}</span>;
-}
-
-type CallRow = { c: TraceCall; ev: StepEvent };
-
-/**
- * Lời gọi phụ của cả bước, gộp mọi lần chạy: bước chạy nhiều lần thì mỗi lần (mỗi TID) là một lời gọi, có cột TID.
- * Bấm một dòng mở popup chi tiết (dùng chung với mã lỗi ở khối Kết quả).
- */
-function TraceCalls({ traceIds, rows, tone }: { traceIds: string[]; rows?: CallRow[]; tone: ErrTone }) {
-  const loading = rows === undefined;
-  const [pick, setPick] = useState<CallRow | null>(null);
-  const hasTid = !!rows?.some((r) => r.c.tid);
-  return (
-    <div className="tech-trace">
-      {rows?.length ? (
-        <div className="tech-trace-head">
-          {traceIds.map((id) => (
-            <Copyable key={id} label="Trace ID" value={id} />
-          ))}
-        </div>
-      ) : null}
-      {loading ? <div className="skeleton-line" /> : null}
-      {rows && rows.length === 0 ? <NoCalls /> : null}
-      {rows?.length ? (
-        <table className="ttable calls-t">
+    <>
+      <div className="tscroll">
+        <table className="ttable calls-t runs-t">
           <thead>
             <tr>
-              <th>Gọi tới</th>
-              <th>Team</th>
-              <th>Để làm gì</th>
-              {hasTid ? <th>TID</th> : null}
+              <th>Giờ</th>
+              <th>TID</th>
+              <th>Nội dung</th>
               <th>Kết quả</th>
-              <th className="r">Thời gian</th>
+              <th>Gọi</th>
+              <th aria-label="Mở" />
             </tr>
           </thead>
           <tbody>
-            {rows.map((r, i) => (
-              <tr
-                key={i}
-                className="call-row"
-                tabIndex={0}
-                onClick={() => setPick(r)}
-                onKeyDown={(k) => (k.key === "Enter" || k.key === " ") && (k.preventDefault(), setPick(r))}
-                title="Xem chi tiết lời gọi"
-              >
-                <td>
-                  <code>{r.c.target}</code>
-                </td>
-                <td>{r.c.teamCode ? <code className="code-tag">{r.c.teamCode}</code> : <span className="muted">—</span>}</td>
-                <td>{r.c.purpose}</td>
-                {hasTid ? <td className="mono">{r.c.tid ?? <span className="muted">—</span>}</td> : null}
-                <td>
-                  <CallResult ok={r.c.ok} />
-                </td>
-                <td className="r num">{fmtDur(r.c.ms)}</td>
-              </tr>
-            ))}
+            {runs.map((e, i) => {
+              const calls = groupCalls(e.calls);
+              const bad = calls.some((g) => !g.last.ok);
+              const retried = calls.some((g) => g.tries.length > 1);
+              return (
+                <tr
+                  key={i}
+                  className="call-row"
+                  tabIndex={0}
+                  onClick={() => setPick(e)}
+                  onKeyDown={(k) => (k.key === "Enter" || k.key === " ") && (k.preventDefault(), setPick(e))}
+                  title="Xem chi tiết event"
+                >
+                  <td className="num nowrap">{fmtTime(e.startedAt)}</td>
+                  <td className="nowrap">{e.tid ? <code>{e.tid}</code> : <span className="muted">—</span>}</td>
+                  <td>{runHint(e) ?? <span className="muted">—</span>}</td>
+                  <td>
+                    <CallResult ok={e.status === "SUCCESS"} />
+                  </td>
+                  <td className="nowrap">
+                    {calls.length ? (
+                      <span className={`run-calls${bad ? " is-bad" : ""}`}>
+                        <span className="num">{calls.length}</span>
+                        {retried ? (
+                          <Hint label="Có gọi lại" className="retry-badge" tip="Có lời gọi được gọi lại. Mở dòng để xem từng lần.">
+                            <Icon name="retry" size={12} />
+                          </Hint>
+                        ) : null}
+                      </span>
+                    ) : (
+                      <span className="muted">—</span>
+                    )}
+                  </td>
+                  <td className="r">
+                    <Icon name="next" size={14} className="muted" />
+                  </td>
+                </tr>
+              );
+            })}
           </tbody>
         </table>
-      ) : null}
-      {pick ? (
-        <CallDetail call={pick.c} ev={pick.ev} tone={tone} ownEvent={!!pick.c.tid && pick.ev.tid === pick.c.tid} onClose={() => setPick(null)} />
-      ) : null}
+      </div>
+      {pick ? <RunModal ev={pick} tone={tone} onClose={() => setPick(null)} /> : null}
+    </>
+  );
+}
+
+/** Popup một event trong bảng: hai tab như bước 1 event; chọn một lời gọi thì popup chuyển sang lời gọi đó, có nút quay lại */
+function RunModal({ ev, tone, onClose }: { ev: StepEvent; tone: ErrTone; onClose: () => void }) {
+  const [call, setCall] = useState<CallGroup | null>(null);
+  const [tab, setTab] = useState<EvTab>("data");
+  // Một popup duy nhất, chỉ đổi nội dung: không đóng mở lại khi chuyển qua lại giữa event và lời gọi
+  const head = call
+    ? callHead(call, ev)
+    : { title: runHint(ev) ?? ev.tid ?? "Event", badge: <CallResult ok={ev.status === "SUCCESS"} /> };
+  return (
+    <Modal title={head.title} badge={head.badge} onClose={onClose} onBack={call ? () => setCall(null) : undefined}>
+      {call ? (
+        <CallBody call={call} ev={ev} tone={tone} />
+      ) : (
+        <div className="tech-panel">
+          <EventTabs ev={ev} tone={tone} onCall={setCall} tab={tab} setTab={setTab} />
+        </div>
+      )}
+    </Modal>
+  );
+}
+
+/** Hai tab của một event: "Data" và "Gọi bên khác". Số lời gọi trên tab đỏ khi có lời gọi lỗi (theo lần gọi cuối) */
+type EvTab = "data" | "calls";
+function EventTabs({ ev, tone, onCall, tab: tabIn, setTab: setTabIn }: { ev: StepEvent; tone: ErrTone; onCall: (g: CallGroup) => void; tab?: EvTab; setTab?: (t: EvTab) => void }) {
+  const [own, setOwn] = useState<EvTab>("data");
+  // Popup một event giữ tab ở ngoài để quay lại từ lời gọi vẫn đúng tab đang xem
+  const tab = tabIn ?? own;
+  const setTab = setTabIn ?? setOwn;
+  const calls = groupCalls(ev.calls);
+  const bad = calls.some((g) => !g.last.ok);
+  return (
+    <>
+      <div className="tech-bar">
+        <div className="tech-tabs" role="tablist">
+          <button type="button" role="tab" aria-selected={tab === "data"} onClick={() => setTab("data")}>
+            Data
+          </button>
+          <button type="button" role="tab" aria-selected={tab === "calls"} onClick={() => setTab("calls")}>
+            Gọi bên khác
+            <TabCount n={calls.length} bad={bad} />
+          </button>
+        </div>
+      </div>
+      <div className="tech-pane">
+        {tab === "data" ? (
+          <EventData e={ev} tone={tone} />
+        ) : calls.length ? (
+          <CallList calls={calls} onPick={onCall} />
+        ) : (
+          <Empty icon="plug" text="Không gọi bên khác" />
+        )}
+      </div>
+    </>
+  );
+}
+
+/** Tab trống: một icon và một dòng ngắn */
+function Empty({ icon, text }: { icon: "plug" | "database"; text: string }) {
+  return (
+    <div className="tech-none">
+      <Icon name={icon} size={20} />
+      <span>{text}</span>
     </div>
   );
 }
 
 /**
- * Popup chi tiết một lời gọi phụ, dùng chung cho: bấm dòng trong tab "Lời gọi phụ" và bấm mã lỗi ở khối Kết quả / bảng các lần chạy.
- * Gọi tới, Team (tên + code, cùng một kiểu), Kênh trực, Thời gian; lời gọi lỗi thì thêm Mã lỗi (error.code) và Nội dung (error.message).
- * Không tìm được lời gọi trong trace thì vẫn hiện theo error.component của event.
+ * Tab "Data" của một event: TID đầy đủ ở đầu (bấm để copy; event không có TID thì không có khối này), bên dưới là từng trường.
+ * extra chỉ trải một cấp: mỗi key một dòng.
  */
-function CallDetail({
-  call,
-  ev,
-  tone,
-  run,
-  ownEvent,
-  onClose,
-}: {
-  call?: TraceCall;
-  ev: StepEvent;
-  tone: ErrTone;
-  run?: number;
-  /** Lời gọi này có event riêng (một lần chạy của trạm) thì hiện thêm dữ liệu event */
-  ownEvent?: boolean;
-  onClose: () => void;
-}) {
-  const { team, comp, teamOfComp } = useCatalog();
-  const target = call?.target ?? ev.error?.component ?? "";
-  const ok = call ? call.ok : !ev.error;
-  const c = comp(target);
-  const t = call?.teamCode ? team(call.teamCode) : teamOfComp(target);
-  // Mã lỗi, nội dung: lời gọi lỗi nào cũng có error riêng; không tìm được lời gọi thì lấy error của event
-  const err = !ok ? (call?.error ?? (ev.error && ev.error.component === target ? ev.error : undefined)) : undefined;
+function EventData({ e, tone }: { e: StepEvent; tone: ErrTone }) {
+  const { comp } = useCatalog();
+  const ec = e.error?.component;
+  const c = ec ? comp(ec) : undefined;
   return (
-    <Modal
-      title={call?.purpose ?? "Chi tiết lỗi"}
-      badge={
-        <span className="modal-badges">
-          <CallResult ok={ok} />
-          {run ? <span className="sd-ref">Lần {run}</span> : null}
-        </span>
-      }
-      onClose={onClose}
-    >
+    <div className="ev-data">
+      {e.tid ? <Copyable label="TID" value={e.tid} block /> : null}
+      <dl className="sd-rows">
+        <div>
+          <dt>Kết quả</dt>
+          <dd>
+            <CallResult ok={e.status === "SUCCESS"} />
+          </dd>
+        </div>
+        <div>
+          <dt>Thời gian</dt>
+          <dd className="num">
+            <TimeRange e={e} />
+          </dd>
+        </div>
+        {e.error ? (
+          <>
+            <div>
+              <dt>Mã lỗi</dt>
+              <dd>
+                <ErrCode code={e.error.code} tone={e.status === "FAILED" ? tone : "warn"} />
+              </dd>
+            </div>
+            <div>
+              <dt>Nội dung lỗi</dt>
+              <dd>{e.error.message}</dd>
+            </div>
+            {ec ? (
+              <div>
+                <dt>Lỗi do</dt>
+                <dd>{c ? <NameCode name={c.name} href={`#/catalog?tab=components&comp=${ec}`} code={ec} /> : <Unmapped code={ec} />}</dd>
+              </div>
+            ) : null}
+          </>
+        ) : null}
+        {e.traceId ? (
+          <div>
+            <dt>Trace ID</dt>
+            <dd>
+              <Copyable label="Trace ID" value={e.traceId} hideLabel />
+            </dd>
+          </div>
+        ) : null}
+        {Object.entries(e.extra ?? {}).map(([k, v]) => (
+          <div key={k}>
+            <dt className="mono">{k}</dt>
+            <dd>
+              <ExtraValue v={v} />
+            </dd>
+          </div>
+        ))}
+      </dl>
+    </div>
+  );
+}
+
+/** started_at → ended_at. ended_at có thể rỗng (NULL trong journey_step_event) thì hiện "—" */
+function TimeRange({ e }: { e: StepEvent }) {
+  return (
+    <>
+      {fmtTime(e.startedAt)} → {e.endedAt ? fmtTime(e.endedAt) : <span className="muted">—</span>}
+    </>
+  );
+}
+
+/**
+ * Giá trị một key của extra (cột JSON). Chỉ trải một cấp: mỗi key một dòng.
+ * Giá trị là object / mảng thì hiện nguyên JSON thu gọn, không trải tiếp.
+ */
+function ExtraValue({ v }: { v: unknown }) {
+  if (v !== null && typeof v === "object") return <code className="extra-json">{JSON.stringify(v)}</code>;
+  return <>{String(v)}</>;
+}
+
+/** Số đếm sau tên tab. 0 thì nhạt; có lời gọi lỗi thì đỏ */
+function TabCount({ n, bad }: { n: number; bad?: boolean }) {
+  return <span className={`tab-count num${n === 0 ? " is-zero" : ""}${bad ? " is-bad" : ""}`}>{n}</span>;
+}
+
+/** Huy hiệu gọi lại: số lần gọi, rê chuột / bấm để xem giải thích */
+function RetryBadge({ n }: { n: number }) {
+  return (
+    <Hint label={`Gọi ${n} lần`} className="retry-badge" tip={`Gọi ${n} lần. Kết quả, thời gian và lỗi hiện theo lần gọi cuối.`}>
+      <Icon name="retry" size={12} />
+      <b className="num">{n}</b>
+    </Hint>
+  );
+}
+
+/** Danh sách lời gọi của một event, theo thứ tự gọi. Lời gọi được gọi lại gộp một dòng. Bấm một dòng mở chi tiết */
+function CallList({ calls, onPick }: { calls: CallGroup[]; onPick: (g: CallGroup) => void }) {
+  return (
+    <div className="tscroll">
+      <table className="ttable calls-t">
+        <thead>
+          <tr>
+            <th>Gọi tới</th>
+            <th>Để làm gì</th>
+            <th>Kết quả</th>
+            <th className="r">Thời gian</th>
+          </tr>
+        </thead>
+        <tbody>
+          {calls.map((g, i) => (
+            <tr
+              key={i}
+              className="call-row"
+              tabIndex={0}
+              onClick={() => onPick(g)}
+              onKeyDown={(k) => (k.key === "Enter" || k.key === " ") && (k.preventDefault(), onPick(g))}
+              title="Xem chi tiết lời gọi"
+            >
+              <td>
+                <code>{g.last.target}</code>
+              </td>
+              <td>{g.last.purpose}</td>
+              <td>
+                <span className="call-res">
+                  <CallResult ok={g.last.ok} />
+                  {g.tries.length > 1 ? <RetryBadge n={g.tries.length} /> : null}
+                </span>
+              </td>
+              <td className="r num">{fmtDur(g.last.ms)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+/** Giá trị không khớp được với catalog: hiện nguyên giá trị gốc, icon cảnh báo bên cạnh giải thích khi rê chuột / bấm */
+function Unmapped({ code }: { code: string }) {
+  return (
+    <span className="name-code">
+      <code className="code-tag">{code}</code>
+      <Hint label="Chưa khai báo trong catalog" className="unmapped" tip="Chưa khai báo trong catalog nên không có tên, team và kênh trực.">
+        <Icon name="alert" size={14} />
+      </Hint>
+    </span>
+  );
+}
+
+/**
+ * Popup chi tiết một lời gọi, dùng chung cho: bấm dòng trong tab "Gọi bên khác" và bấm mã lỗi ở khối Kết quả.
+ * Gọi tới, Team, Kênh trực (tên bấm sang catalog), Mã giao dịch, Thời gian, lỗi theo lần gọi cuối.
+ * Gọi lại nhiều lần: huy hiệu cạnh tiêu đề và bảng "Số lần thử lại" từng lần.
+ * Không tìm được lời gọi trong calls thì vẫn hiện theo error.component của event.
+ */
+function CallModal({ call, ev, tone, onClose }: { call?: CallGroup; ev: StepEvent; tone: ErrTone; onClose: () => void }) {
+  const head = callHead(call, ev);
+  return (
+    <Modal title={head.title} badge={head.badge} onClose={onClose}>
+      <CallBody call={call} ev={ev} tone={tone} />
+    </Modal>
+  );
+}
+
+/** Tiêu đề popup lời gọi: mục đích, kết quả (theo lần cuối) và huy hiệu gọi lại nếu có */
+function callHead(call: CallGroup | undefined, ev: StepEvent) {
+  const ok = call ? call.last.ok : !ev.error;
+  return {
+    title: call?.last.purpose ?? "Chi tiết lỗi",
+    badge: (
+      <span className="modal-badges">
+        <CallResult ok={ok} />
+        {call && call.tries.length > 1 ? <RetryBadge n={call.tries.length} /> : null}
+      </span>
+    ),
+  };
+}
+
+function CallBody({ call, ev, tone }: { call?: CallGroup; ev: StepEvent; tone: ErrTone }) {
+  const { team, comp, teamOfComp } = useCatalog();
+  const last = call?.last;
+  const target = last?.target ?? ev.error?.component ?? "";
+  const ok = last ? last.ok : !ev.error;
+  const c = comp(target);
+  const t = last?.teamCode ? team(last.teamCode) : teamOfComp(target);
+  // Lời gọi lỗi nào cũng có error riêng; không tìm được lời gọi thì lấy error của event
+  const err = !ok ? (last?.error ?? (ev.error && ev.error.component === target ? ev.error : undefined)) : undefined;
+  const tries = call && call.tries.length > 1 ? call.tries : undefined;
+  return (
+    <>
       <dl className="sd-rows modal-rows">
         <div>
           <dt>Gọi tới</dt>
-          <dd>
-            <NameCode name={c?.name} href={c ? `#/catalog?tab=components&comp=${target}` : undefined} code={target} />
-          </dd>
-        </div>
-        <div>
-          <dt>Team</dt>
-          <dd>
-            {t ? (
-              <NameCode name={t.name} href={`#/catalog?tab=teams&team=${t.teamCode}`} code={t.teamCode} />
-            ) : (
-              <span className="muted">{c?.external ?? "Bên ngoài MoMo"}</span>
-            )}
-          </dd>
+          <dd>{c ? <NameCode name={c.name} href={`#/catalog?tab=components&comp=${target}`} code={target} /> : <Unmapped code={target} />}</dd>
         </div>
         {t ? (
+          <>
+            <div>
+              <dt>Team</dt>
+              <dd>
+                <NameCode name={t.name} href={`#/catalog?tab=teams&team=${t.teamCode}`} code={t.teamCode} />
+              </dd>
+            </div>
+            <div>
+              <dt>Kênh trực</dt>
+              <dd>
+                <ChannelChip channel={t.contactChannel} url={t.contactUrl} />
+              </dd>
+            </div>
+          </>
+        ) : c ? (
+          // Có trong catalog nhưng không có team MoMo: đối tác bên ngoài
           <div>
-            <dt>Kênh trực</dt>
-            <dd>
-              <ChannelChip channel={t.contactChannel} url={t.contactUrl} />
-            </dd>
+            <dt>Team</dt>
+            <dd className="muted">{c.external ?? "Bên ngoài MoMo"}</dd>
           </div>
         ) : null}
-        {call?.tid ?? ev.tid ? (
+        {ev.tid ? (
           <div>
             <dt>Mã giao dịch</dt>
             <dd>
-              <SetupCode code={(call?.tid ?? ev.tid)!} what="giao dịch" />
+              <SetupCode code={ev.tid} what="giao dịch" />
             </dd>
           </div>
         ) : null}
-        {call ? (
+        {last ? (
           <div>
             <dt>Thời gian</dt>
-            <dd className="num">{fmtDur(call.ms)}</dd>
+            <dd className="num">{fmtDur(last.ms)}</dd>
           </div>
         ) : null}
         {err ? (
@@ -533,36 +651,38 @@ function CallDetail({
           </div>
         ) : null}
       </dl>
-      {ownEvent ? (
-        <div className="modal-section">
-          <div className="modal-section-title">Dữ liệu event</div>
-          <dl className="sd-rows modal-rows">
-            <div>
-              <dt>status</dt>
-              <dd className="mono">{ev.status}</dd>
-            </div>
-            <div>
-              <dt>Lúc chạy</dt>
-              <dd className="num">
-                {fmtTime(ev.startedAt)} → {fmtTime(ev.endedAt)}
-              </dd>
-            </div>
-            {ev.nextStep?.length ? (
-              <div>
-                <dt>next_step</dt>
-                <dd className="mono">{ev.nextStep.join(", ")}</dd>
-              </div>
-            ) : null}
-            {Object.entries(ev.extra ?? {}).map(([k, v]) => (
-              <div key={k}>
-                <dt>{k}</dt>
-                <dd>{String(v)}</dd>
-              </div>
-            ))}
-          </dl>
+      {tries ? (
+        <div className="retry-list">
+          <h4>Số lần thử lại</h4>
+          <div className="tscroll">
+            <table className="ttable calls-t">
+              <thead>
+                <tr>
+                  <th>Lần</th>
+                  <th>Kết quả</th>
+                  <th>Mã lỗi</th>
+                  <th>Nội dung lỗi</th>
+                  <th className="r">Thời gian</th>
+                </tr>
+              </thead>
+              <tbody>
+                {tries.map((x, i) => (
+                  <tr key={i}>
+                    <td className="num">{i + 1}</td>
+                    <td>
+                      <CallResult ok={x.ok} />
+                    </td>
+                    <td>{x.error ? <ErrCode code={x.error.code} tone={tone} /> : <span className="muted">—</span>}</td>
+                    <td>{x.error?.message ?? <span className="muted">—</span>}</td>
+                    <td className="r num nowrap">{fmtDur(x.ms)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </div>
       ) : null}
-    </Modal>
+    </>
   );
 }
 
@@ -598,16 +718,16 @@ export function ChannelChip({ channel, url }: { channel: string; url?: string })
   );
 }
 
-export function Copyable({ label, value }: { label: string; value: string }) {
+export function Copyable({ label, value, block, hideLabel }: { label: string; value: string; block?: boolean; hideLabel?: boolean }) {
   const toast = useToast();
   return (
     <button
       type="button"
-      className="copyable"
+      className={`copyable${block ? " is-block" : ""}`}
       onClick={async () => toast((await copyText(value)) ? `Đã copy ${label} ${value}` : value)}
       title={`Copy ${label}`}
     >
-      <span className="copyable-k">{label}</span>
+      {hideLabel ? null : <span className="copyable-k">{label}</span>}
       <span className="mono">{value}</span>
       <Icon name="copy" size={12} />
     </button>

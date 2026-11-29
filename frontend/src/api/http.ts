@@ -26,7 +26,6 @@ export const httpApi: AriadneApi = {
   searchJourneys: (q) => call(`/api/journeys?mode=${q.mode}&q=${enc(q.value)}&from=${q.from}&to=${q.to}`),
   getRecentJourneys: (limit = 8) => call(`/api/journeys/recent?limit=${limit}`),
   getJourney: (id) => call(`/api/journeys/${enc(id)}`),
-  getTrace: (traceId) => call(`/api/traces/${enc(traceId)}`),
   getAgentSummary: (id) => call(`/api/journeys/${enc(id)}/agent`),
   publishFlow: (code, ver) => call(`/api/flows/${enc(code)}/versions/${ver}/publish`, { method: "POST" }),
   updateTeam: (code, patch) => call(`/api/teams/${enc(code)}`, { method: "PATCH", body: JSON.stringify(patch) }),

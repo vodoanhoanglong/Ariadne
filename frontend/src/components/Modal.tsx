@@ -11,6 +11,7 @@ export function Modal({
   badge,
   sub,
   onClose,
+  onBack,
   children,
   footer,
 }: {
@@ -19,6 +20,8 @@ export function Modal({
   badge?: ReactNode;
   sub?: ReactNode;
   onClose: () => void;
+  /** Có thì hiện nút quay lại trước tiêu đề (popup đang mở một lớp con, vd lời gọi trong một lần chạy) */
+  onBack?: () => void;
   children: ReactNode;
   footer?: ReactNode;
 }) {
@@ -43,6 +46,11 @@ export function Modal({
         <div className="modal-head">
           <div className="modal-titles">
             <div className="modal-title-row">
+              {onBack ? (
+                <button type="button" className="modal-x modal-back" onClick={onBack} aria-label="Quay lại">
+                  <Icon name="back" size={16} />
+                </button>
+              ) : null}
               <h3>{title}</h3>
               {badge}
             </div>

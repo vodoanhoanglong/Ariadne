@@ -2,11 +2,43 @@
 
 **Follow the thread. Find the break. Ping the owner.**
 
-Bản demo cho MoMo Tech Contest 2026, bảng nội bộ, chủ đề tăng năng suất và tăng độ tin cậy.
+Bài dự thi MoMo TechDay 2026, Bảng Nội bộ, đội **꧁ᵀᵉᵃᵐAura꧂** (mã đội `TDNB-5L245R`).
 
-Ariadne định nghĩa các luồng giao dịch theo một chuẩn chung (luồng → biến thể → trạm chính → lời gọi phụ), rồi ghép sự kiện của nhiều team thành **hành trình của từng giao dịch**, hiển thị dạng tiến trình qua các service chính. Nhìn vào là biết giao dịch đi tới đâu, gãy ở trạm nào, vì lời gọi phụ nào, tiền đang ở đâu, và cần báo team nào.
+Ariadne ghép sự kiện của nhiều team thành **hành trình của từng giao dịch**, vẽ thành đường đi qua các bước. CS nhìn vào là biết giao dịch đi tới đâu, gãy ở bước nào, vì service nào, và cần báo team nào, không phải hỏi dev.
 
-## Chạy
+## Link sản phẩm
+
+**https://ariadne-drab.vercel.app** — mở trên trình duyệt, không cần đăng nhập, không cần tài khoản dùng thử.
+
+Sản phẩm chạy bằng dữ liệu giả lập (mock) dựng sẵn trong trình duyệt. Giờ demo cố định `25/11/2026 10:44:00` để các ca "quá SLA" luôn tái hiện được. Ca mẫu để tra thử: mục **Ca mẫu** trong [frontend/README.md](frontend/README.md).
+
+| Tra | Thấy gì |
+|---|---|
+| Mã khách hàng `10638291` | Giao dịch thành công, đi hết 9 bước |
+| Mã khách hàng `10293847` | Kẹt ở Gạch nợ (quá SLA); hóa đơn bị từ chối + hoàn tiền + hành trình con cashback; nạp tiền bị ngân hàng từ chối |
+| Mã khách hàng `10715364` | Gạch nợ 4 hóa đơn, hỏng 3; có lời gọi phải gọi lại |
+| Mã khách hàng `10829475` | Kẹt sau điểm rẽ nhánh |
+
+## Cấu trúc repo
+
+| Thư mục | Nội dung |
+|---|---|
+| `frontend/` | **Sản phẩm nộp bài** (bản trên link). React + Vite, chạy bằng mock data, nối BE qua `VITE_API_BASE`. Hướng dẫn: [frontend/README.md](frontend/README.md); bối cảnh và các quyết định thiết kế: [frontend/HANDOFF.md](frontend/HANDOFF.md) |
+| `backend/` | **Khung BE** để mở rộng sau: Docker Compose (Postgres catalog, StarRocks runtime, API Node + TypeScript), schema, khai báo đủ route FE gọi. **Chưa chạy thử, các route trả 501**; bản nộp lần này không dùng BE. Xem [backend/README.md](backend/README.md) |
+| `src/`, `web/`, `catalog/`, `test/` | Prototype đầu của đội (collector, simulator, agent bằng Node.js). Không nằm trong link sản phẩm, giữ lại để tham khảo cách nhận và ghép sự kiện |
+
+Chạy sản phẩm ở máy:
+
+```bash
+cd frontend
+npm install
+npm run dev          # http://localhost:5173
+npm run build        # typecheck + build ra frontend/dist/
+```
+
+## Prototype collector (Node.js)
+
+### Chạy
 
 Cần Node.js 20 trở lên. Không cần cài gì thêm.
 
@@ -35,7 +67,7 @@ Khi khởi động, service giả lập sinh khoảng 160 hành trình nền tro
 | `ARIADNE_LLM` | `off` | `on` để agent viết lại tóm tắt bằng Claude. Cần `npm install` và `ANTHROPIC_API_KEY` (hoặc `ant auth login`). |
 | `ARIADNE_MODEL` | `claude-opus-5-5` | Model dùng khi bật Claude. |
 
-## 6 kịch bản demo
+### 6 kịch bản demo
 
 Mỗi ca có nút **Tra** và **Phát lại** trên màn Tra cứu. Phát lại sinh lại sự kiện với thời gian hiện tại.
 
@@ -50,7 +82,7 @@ Mỗi ca có nút **Tra** và **Phát lại** trên màn Tra cứu. Phát lại 
 
 Có thể tra bằng bất kỳ mã nào: TID `91530277416`, `PO-523E46`, `CI-260011457781`, `napasRef`, `requestId`.
 
-## Cấu trúc
+### Cấu trúc
 
 ```
 catalog/                Danh mục luồng: tài liệu sống, collector dùng để đánh giá
@@ -70,7 +102,7 @@ web/                    Giao diện: Tra cứu, Tổng quan, Danh mục luồng,
 test/                   node:test cho 6 kịch bản và chuẩn sự kiện
 ```
 
-## Chuẩn sự kiện `ariadne.station.v1`
+### Chuẩn sự kiện `ariadne.station.v1`
 
 Mỗi trạm bắn một sự kiện khi xong việc. Lời gọi phụ đi kèm trong `calls`, không cần topic riêng.
 
@@ -105,7 +137,7 @@ Quy tắc:
 
 Gửi sự kiện thật: `POST /api/events` với một sự kiện hoặc một mảng.
 
-## API
+### API
 
 | Method | Path | |
 |---|---|---|
@@ -119,14 +151,21 @@ Gửi sự kiện thật: `POST /api/events` với một sự kiện hoặc mộ
 
 ## Công nghệ, tài sản có sẵn, công cụ AI
 
-- Node.js 20+, chỉ dùng thư viện chuẩn (`node:http`, `node:test`, `node:crypto`). Giao diện HTML, CSS, JS thuần, không build step.
-- Tùy chọn: `@anthropic-ai/sdk` để agent viết lại tóm tắt bằng Claude. Không bật thì agent chạy bằng luật, không gọi ra ngoài.
-- Bản đồ bối cảnh, danh mục luồng, mã lỗi và kiểu phụ thuộc được dựng từ tài liệu các team trên wiki nội bộ (Payment Core checkout và quy ước `errorType`, VA Platform, NAPAS cash-in, cashback Túi Thần Tài, báo cáo sự cố). Chi tiết là giả định của đội để demo, team sở hữu chỉnh khi duyệt.
-- Code viết với sự hỗ trợ của Claude Code.
+Sản phẩm được phát triển trong thời gian Cuộc thi. Tài sản có sẵn dùng làm nền tảng (Điều 12 khoản 5 Thể lệ):
+
+- **Thư viện mã nguồn mở** (sản phẩm `frontend/`): React 18.3, React DOM 18.3, `@xyflow/react` 12.3 (vẽ sơ đồ đường đi), Vite 5.4, TypeScript 5.6, `@vitejs/plugin-react`. Prototype Node.js chỉ dùng thư viện chuẩn của Node 20; tùy chọn `@anthropic-ai/sdk`.
+- **Hạ tầng**: Vercel (host bản build tĩnh của `frontend/`). Khung `backend/` dùng image Docker công khai `postgres:16-alpine`, `starrocks/allin1-ubuntu`, `mysql:8.4`, `node:22-alpine` và thư viện `pg`, `mysql2`.
+- **Tài liệu tham khảo**: bản đồ bối cảnh, danh mục luồng, mã lỗi và kiểu phụ thuộc dựng từ tài liệu các team trên wiki nội bộ (Payment Core checkout và quy ước `errorType`, VA Platform, NAPAS cash-in, cashback Túi Thần Tài, báo cáo sự cố). Chi tiết là giả định của đội để demo, team sở hữu chỉnh khi duyệt.
+- **Công cụ AI**: code và tài liệu viết với sự hỗ trợ của Claude Code.
 
 ## Dữ liệu
 
-Toàn bộ là dữ liệu giả lập. SĐT trong ca mẫu là số giả. Tên team, kênh liên hệ, PIC là minh họa. Demo không kết nối Kafka, log hay DB thật của MoMo, không gửi tin nhắn thật.
+Nguồn dữ liệu, phạm vi sử dụng và căn cứ (Điều 12 khoản 4 Thể lệ):
+
+- **Nguồn**: toàn bộ là dữ liệu giả lập do đội tự tạo (`frontend/src/api/mock/data.ts`, `src/simulator.js`). Không lấy từ Kafka, log, DB hay hệ thống thật của MoMo.
+- **Không có dữ liệu cá nhân**: mã khách hàng, mã giao dịch (TID), mã hành trình, số tiền, SĐT trong ca mẫu đều là số giả. Tên team, kênh trực, người phụ trách (PIC) là minh họa.
+- **Dữ liệu doanh nghiệp**: chỉ dùng tên luồng, tên bước, mã lỗi dạng ví dụ để mô phỏng; không chứa số liệu kinh doanh thật.
+- **Phạm vi**: chỉ để demo và chấm thi. Sản phẩm không gửi tin nhắn thật, không gọi ra hệ thống bên ngoài, không có BE chạy thật (dữ liệu nằm trong trình duyệt).
 
 ## Không làm trong bản demo
 

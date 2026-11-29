@@ -116,13 +116,15 @@ export interface StepEvent {
   tid?: string;
   status: EventStatus;
   startedAt: string;
-  endedAt: string;
-  nextStep?: string[];
+  /** ended_at có thể NULL trong journey_step_event: không biết giờ kết thúc thì không tính được thời gian */
+  endedAt?: string;
   error?: StepError;
-  extra?: Record<string, string | number | boolean>;
+  /** Cột extra (JSON) của journey_step_event: service tự gửi, key nào giá trị cũng có thể là object / mảng */
+  extra?: Record<string, unknown>;
+  /** Chỉ để team service tự tra log bên họ; Ariadne không đọc tracing */
   traceId?: string;
-  /** Đếm lời gọi phụ trong trace của event này (BE tính từ tracing), để ra "x/y" khi có lời gọi phụ lỗi */
-  calls?: { total: number; failed: number };
+  /** Cột calls (JSON): lời gọi phụ của lần chạy này, service gửi kèm event. Dùng cho tab Lời gọi phụ và "x/y" khi có lời gọi lỗi */
+  calls?: StepCall[];
 }
 
 /** Một dòng bảng journey (event isInit) */
@@ -136,17 +138,32 @@ export interface Journey {
   parentStepCode?: string;
 }
 
-export interface TraceCall {
+/**
+ * Một lời gọi phụ trong cột calls (JSON) của journey_step_event: service gửi kèm event của bước, Ariadne không đọc tracing.
+ * Thuộc đúng lần chạy (event) chứa nó.
+ */
+export interface StepCall {
+  /** component_code của service được gọi */
   target: string;
   purpose: string;
   ok: boolean;
   ms: number;
   /** Lời gọi lỗi: mã lỗi và nội dung (error desc) do service được gọi trả về. Lời gọi lỗi nào cũng có */
   error?: { code: string; message: string };
-  /** Team phụ trách service được gọi (BE tra từ catalog) */
+  /** Team phụ trách service được gọi: API tra catalog theo target, không có trong event */
   teamCode?: string;
-  /** Lời gọi thuộc lần chạy có TID này (bước chạy nhiều lần, mỗi TID một lời gọi) */
-  tid?: string;
+  /**
+   * Các lần thử trước lần cuối, theo thứ tự (service gọi lại cùng target cho cùng mục đích).
+   * ok / ms / error ở trên là của lần cuối. Không có hoặc rỗng = gọi một lần
+   */
+  retries?: StepCallTry[];
+}
+
+/** Một lần thử của lời gọi có gọi lại */
+export interface StepCallTry {
+  ok: boolean;
+  ms: number;
+  error?: { code: string; message: string };
 }
 
 /* ---------- View: đã tính lúc xem ---------- */
@@ -172,6 +189,8 @@ export interface StepState {
   /** Bước chưa có event: mốc bắt đầu chờ và hạn SLA */
   waitingSince?: number;
   dueAt?: number;
+  /** Đang chờ sau một điểm rẽ nhánh mà chưa biết đi nhánh nào: bước rẽ nhánh đó. Mọi nhánh cùng chờ, cùng hạn */
+  waitAfter?: string;
 }
 
 export interface BreakPoint {
@@ -186,7 +205,7 @@ export interface BreakPoint {
 
 export interface JourneyEval {
   initStep: string;
-  /** Event lệch catalog, ví dụ nextStep trỏ tới cạnh không có trong version */
+  /** Event lệch catalog, ví dụ bước có event nhưng không nối được với bước nào trước đó trong version */
   warnings: { stepCode: string; message: string }[];
   steps: Record<string, StepState>;
   usedEdges: string[];

@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Ariadne – Hướng dẫn sử dụng</title>
+<style>
+  @page { size: A4; margin: 12mm 14mm; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 9.6pt/1.42 -apple-system, "Helvetica Neue", Arial, sans-serif; color: #1d1b20; }
+  h1 { font-size: 17pt; margin: 0; letter-spacing: -.01em; }
+  h1 span { color: #c2185b; }
+  .sub { color: #5f5a66; margin: 2px 0 8px; }
+  .link { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; border: 1.5px solid #c2185b; border-radius: 8px; padding: 7px 11px; margin-bottom: 9px; background: #fdf1f6; }
+  .link a { font-size: 13pt; font-weight: 700; color: #c2185b; text-decoration: none; }
+  .link small { color: #5f5a66; font-size: 9pt; }
+  h2 { font-size: 10.8pt; margin: 9px 0 4px; color: #c2185b; border-bottom: 1px solid #ead6df; padding-bottom: 2px; }
+  ol, ul { margin: 0; padding-left: 17px; }
+  li { margin: 1.5px 0; }
+  b { font-weight: 650; }
+  code { font: 8.8pt Menlo, monospace; background: #f3eff4; border-radius: 3px; padding: 0 3px; }
+  table { width: 100%; border-collapse: collapse; font-size: 9pt; }
+  th, td { text-align: left; padding: 3px 6px; border-bottom: 1px solid #ece7ee; vertical-align: top; }
+  th { font-size: 8.4pt; text-transform: uppercase; letter-spacing: .03em; color: #5f5a66; background: #f8f5f9; }
+  .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 0 16px; }
+  .chip { display: inline-block; font-size: 8.4pt; font-weight: 600; border-radius: 99px; padding: 0 6px; }
+  .ok { background: #e3f4ea; color: #1b7a43; } .warn { background: #fdf0dc; color: #9a5d06; } .risk { background: #fbe4e1; color: #b3261e; } .run { background: #e4ecfb; color: #1f56b3; }
+  td:first-child { white-space: nowrap; }
+  .foot { margin-top: 8px; color: #5f5a66; font-size: 8.6pt; border-top: 1px dashed #d8d0dc; padding-top: 5px; }
+</style>
+</head>
+<body>
+<h1>Ariadne <span>· Follow the thread</span></h1>
+<div class="sub">Hướng dẫn sử dụng · MoMo TechDay 2026, Bảng Nội bộ · Đội ꧁ᵀᵉᵃᵐAura꧂ (TDNB-5L245R)</div>
+
+<div class="link">
+  <a href="https://ariadne-drab.vercel.app">https://ariadne-drab.vercel.app</a>
+  <small>Mở bằng trình duyệt, <b>không cần đăng nhập, không cần tài khoản dùng thử</b>. Dữ liệu giả lập, giờ demo cố định 25/11/2026 10:44.</small>
+</div>
+
+<p style="margin:0">Ariadne ghép sự kiện của nhiều team thành <b>hành trình của một giao dịch</b>, vẽ thành đường đi qua các bước. CS tra một mã là biết giao dịch đi tới đâu, gãy ở bước nào, do service nào, và cần báo team nào, không phải hỏi dev.</p>
+
+<h2>Bắt đầu trong 1 phút</h2>
+<ol>
+  <li>Mở link, màn <b>Tra cứu</b> hiện ra. Bấm một nút <b>Thử nhanh</b> (vd "Khách có 3 giao dịch, 1 đang kẹt"), hoặc chọn <b>Mã khách hàng / Mã giao dịch / Mã hành trình</b>, nhập mã, bấm <b>Tìm</b>. Khoảng ngày đã điền sẵn 24–25/11.</li>
+  <li>Bấm một hành trình trong danh sách để mở màn <b>Hành trình</b>.</li>
+  <li>Đọc <b>dải trạng thái</b> (vd "Kẹt tại Gạch nợ"), bấm <b>Xem bước</b> để nhảy tới bước có vấn đề.</li>
+</ol>
+
+<div class="cols">
+<div>
+<h2>Đọc màn Hành trình</h2>
+<ul>
+  <li><b>Kết luận</b>: tóm tắt ca, tiền đang ở đâu, lỗi phía ai. <b>Soạn tin</b> có sẵn tin cho team phụ trách và câu trả lời CSKH, bấm Copy.</li>
+  <li><b>Đường đi</b>: mỗi khối là một bước, mũi tên đậm là đường giao dịch đã đi. Màu khối:
+    <span class="chip ok">Thành công</span> <span class="chip run">Đang chạy</span> <span class="chip warn">Xong một phần</span> <span class="chip risk">Lỗi / Đang kẹt</span>. Nút <b>Chú thích</b> giải thích đủ.</li>
+  <li>Bấm một bước để xem: <b>Kết quả</b> (trạng thái, thời gian so với SLA, mã giao dịch, mã lỗi), <b>Phụ trách</b> (service, team, PIC, kênh trực).</li>
+  <li><b>Chi tiết</b>: tab <b>Data</b> (dữ liệu service gửi lên) và <b>Gọi bên khác</b> (service được gọi, kết quả, số lần thử lại). Bước chạy nhiều lần là bảng các lần chạy, bấm dòng để xem.</li>
+  <li><b>Thời gian từng bước</b>, <b>Hành trình con</b> (vd cashback), <b>Hành trình cha</b> ở cuối trang.</li>
+  <li>Icon <code>?</code> / <code>⚠</code>: rê chuột hoặc bấm để xem giải thích. Chữ gạch chân là link sang Catalog.</li>
+</ul>
+</div>
+<div>
+<h2>Catalog (menu trái)</h2>
+<ul>
+  <li><b>Luồng</b>: các phiên bản của luồng, bản đang chạy và hiệu lực. Mở <b>bản đồ luồng</b> để thấy thay đổi so với bản trước (bước mới, sửa, bỏ); bản nháp có nút Publish.</li>
+  <li><b>Service</b>: service thuộc team nào, mã dùng khi gắn SDK.</li>
+  <li><b>Team</b>: kênh trực (bấm mở kênh), người phụ trách.</li>
+</ul>
+<h2>Ca mẫu nên thử</h2>
+<table>
+  <tr><th>Tra</th><th>Thấy gì</th></tr>
+  <tr><td>KH <code>10638291</code></td><td>Thành công, đi hết 9 bước</td></tr>
+  <tr><td>KH <code>10293847</code></td><td>3 giao dịch: kẹt Gạch nợ quá SLA; hóa đơn nước bị từ chối + hoàn tiền + cashback; nạp tiền bị ngân hàng từ chối</td></tr>
+  <tr><td>KH <code>10715364</code></td><td>Gạch nợ 4 hóa đơn, hỏng 3; lời gọi EVN phải thử lại</td></tr>
+  <tr><td>KH <code>10829475</code></td><td>Kẹt sau điểm rẽ nhánh</td></tr>
+  <tr><td>KH <code>10562938</code></td><td>Chờ nhà cung cấp, thử lại 3 lần rồi thành công</td></tr>
+  <tr><td>GD <code>148210494336</code></td><td>Hành trình con cashback: SOF báo lỗi nhưng tiền đã vào túi</td></tr>
+  <tr><td>Catalog › PAY_INAPP</td><td>v4 đang chạy, v5 bản nháp</td></tr>
+</table>
+</div>
+</div>
+
+<div class="foot">Toàn bộ dữ liệu là giả lập, chạy ngay trong trình duyệt (chưa nối BE; khung BE ở thư mục <code>backend/</code> của repo), không chứa dữ liệu cá nhân hay dữ liệu thật của MoMo. Hỗ trợ tốt nhất trên Chrome / Safari bản mới, màn hình máy tính; điện thoại xem được.</div>
+</body>
+</html>

@@ -1,0 +1,60 @@
+# Ariadne BE · khung chạy local. CHƯA chạy thử: các route API mới là khung, trả 501.
+# docker compose up --build
+#   postgres   :5432  catalog (team, component, flow, flow_step, step_edge)
+#   starrocks  :9030  runtime (journey, journey_step_event), cổng MySQL; :8030 giao diện FE
+#   api        :8080  REST cho FE (frontend: VITE_API=http VITE_API_BASE=http://localhost:8080)
+name: ariadne-be
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: ariadne
+      POSTGRES_USER: ariadne
+      POSTGRES_PASSWORD: ariadne
+    ports: ["5432:5432"]
+    volumes:
+      - pg-data:/var/lib/postgresql/data
+      - ./db/postgres:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ariadne -d ariadne"]
+      interval: 5s
+      retries: 20
+
+  starrocks:
+    # Bản all-in-one (FE + BE trong một container), đủ cho máy dev. Cần khoảng 4–6 GB RAM cho Docker
+    image: starrocks/allin1-ubuntu:3.3-latest
+    ports: ["9030:9030", "8030:8030"]
+    volumes:
+      - sr-data:/data/deploy/starrocks
+    healthcheck:
+      test: ["CMD-SHELL", "mysql -h 127.0.0.1 -P 9030 -uroot -e 'SELECT 1'"]
+      interval: 10s
+      retries: 30
+
+  starrocks-init:
+    image: mysql:8.4
+    depends_on:
+      starrocks:
+        condition: service_healthy
+    volumes:
+      - ./db/starrocks:/sql:ro
+    entrypoint: ["sh", "/sql/init.sh"]
+    restart: "no"
+
+  api:
+    build: ./api
+    env_file: ./api/.env.example
+    environment:
+      PG_URL: postgres://ariadne:ariadne@postgres:5432/ariadne
+      SR_HOST: starrocks
+    ports: ["8080:8080"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+      starrocks-init:
+        condition: service_completed_successfully
+
+volumes:
+  pg-data:
+  sr-data:

@@ -3,7 +3,7 @@
  * Mới vào chưa nhập gì thì hiện các hành trình gần nhất. Mỗi dòng chỉ giữ: luồng nào, tình trạng (gãy ở đâu), lúc nào.
  * Hành trình con không liệt kê ở đây, chỉ báo là có; mở hành trình để xem.
  */
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent, type MouseEvent } from "react";
 import { api } from "../api/client";
 import type { JourneySummary, SearchMode, SearchQuery } from "../types";
 import { fmtDay, fmtHM, OVERALL_LABEL } from "../lib/format";
@@ -24,6 +24,7 @@ const EXAMPLES: { m: SearchMode; v: string; text: string }[] = [
   { m: "agent", v: "10384756", text: "Thanh toán QR, ngân hàng bảo trì" },
   { m: "agent", v: "10471236", text: "Giao dịch đang chạy" },
   { m: "agent", v: "10562938", text: "Chờ nhà cung cấp rồi thành công" },
+  { m: "agent", v: "10829475", text: "Kẹt sau điểm rẽ nhánh" },
 ];
 
 export const DEFAULT_QUERY: SearchQuery = { mode: "agent", value: "", from: "2026-11-24", to: "2026-11-25" };
@@ -171,12 +172,7 @@ function Row({ r }: { r: JourneySummary }) {
       <span className="srow-main">
         <b>{r.flowName}</b>
         <code className="code-tag">{j.flowCode}</code>
-        {kids ? (
-          <span className="kid-badge" title={`Có ${kids} hành trình con, mở hành trình để xem`} aria-label={`${kids} hành trình con`}>
-            <Icon name="layers" size={13} />
-            <b>{kids}</b>
-          </span>
-        ) : null}
+        {kids ? <KidBadge n={kids} /> : null}
       </span>
       <span className="sstat">
         <i />
@@ -202,5 +198,64 @@ function RowsSkeleton() {
         </div>
       ))}
     </div>
+  );
+}
+
+/**
+ * Ô "có N hành trình con" trên dòng kết quả, kèm chú thích: rê chuột vào thì hiện, bấm (hoặc chạm trên điện thoại) thì ghim.
+ * Nằm trong link của cả dòng nên bấm vào ô này không mở hành trình. Bấm ra ngoài hoặc Esc để đóng.
+ */
+function KidBadge({ n }: { n: number }) {
+  const [hover, setHover] = useState(false);
+  const [pinned, setPinned] = useState(false);
+  // Vị trí theo màn hình (fixed) để không bị khối danh sách (overflow: hidden) cắt mất. Sát mép trên thì lật xuống dưới ô
+  const [pos, setPos] = useState<{ x: number; y: number; below: boolean } | null>(null);
+  const ref = useRef<HTMLSpanElement>(null);
+  const open = hover || pinned;
+  useEffect(() => {
+    if (!open) return;
+    const r = ref.current!.getBoundingClientRect();
+    const below = r.top < 110;
+    setPos({ x: r.left + r.width / 2, y: below ? r.bottom + 10 : r.top - 10, below });
+    const close = () => {
+      setPinned(false);
+      setHover(false);
+    };
+    const onDown = (e: PointerEvent) => {
+      if (!ref.current?.contains(e.target as Node)) close();
+    };
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && close();
+    document.addEventListener("pointerdown", onDown);
+    document.addEventListener("keydown", onKey);
+    window.addEventListener("scroll", close, true);
+    return () => {
+      document.removeEventListener("pointerdown", onDown);
+      document.removeEventListener("keydown", onKey);
+      window.removeEventListener("scroll", close, true);
+    };
+  }, [open]);
+  const toggle = (e: MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setPinned((p) => !p);
+  };
+  return (
+    <span
+      ref={ref}
+      className="kid-badge"
+      aria-label={`${n} hành trình con`}
+      onMouseEnter={() => setHover(true)}
+      onMouseLeave={() => setHover(false)}
+      onClick={toggle}
+    >
+      <Icon name="layers" size={13} />
+      <b>{n}</b>
+      {open && pos ? (
+        <span className={`kid-tip${pos.below ? " is-below" : ""}`} role="tooltip" style={{ left: pos.x, top: pos.y }}>
+          <b>{n} hành trình con</b>
+          <span>Hành trình này gọi thêm hành trình khác. Mở hành trình để xem ở bảng Hành trình con.</span>
+        </span>
+      ) : null}
+    </span>
   );
 }

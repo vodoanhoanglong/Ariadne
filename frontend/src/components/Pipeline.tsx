@@ -58,7 +58,7 @@ type StepNodeT = Node<StepData, "step">;
 /** Khối của bản đồ luồng: tên + rẽ nhánh / mã bước + SLA / team */
 /**
  * Khối lớn: tên bước (+ dấu rẽ nhánh) / mã bước + một chip / team.
- * Chip gộp trạng thái và số đo vào một chỗ: bản đồ hiện SLA, hành trình hiện "✓ 380ms", "⏱ quá 1m 20s", "⟳ 30s".
+ * Chip gộp trạng thái và số đo vào một chỗ: bản đồ hiện SLA, hành trình hiện "✓ 380ms" (xanh / đỏ theo SLA), "⟳ 30s" (đang chạy / kẹt), "⚠ 5/6".
  */
 function MapNodeBody({ data }: { data: StepData }) {
   const m = data.map!;
@@ -231,11 +231,12 @@ export function Pipeline({ mode, flow, journey, selected, onSelect, diff }: Pipe
         let metricIcon: string | undefined = "clock";
         let spin = false;
         if (st) {
-          if (st.parts) {
-            // Xong một phần (hoặc nhiều lần đều xong): phần thành công / tổng phần (lần chạy, hoặc bước + lời gọi phụ)
+          // Chip chỉ có đúng các kiểu trong chú thích (PipelineLegend), không thêm kiểu riêng
+          if (st.status === "partial" && st.parts) {
+            // Xong một phần: phần thành công / tổng phần (lần chạy, hoặc bước + lời gọi phụ)
             metric = `${st.parts.ok}/${st.parts.total}`;
-            metricTone = st.parts.ok < st.parts.total ? "warn" : "ok";
-            metricIcon = st.parts.ok < st.parts.total ? "alert" : "check";
+            metricTone = "warn";
+            metricIcon = "alert";
           } else if (st.status === "late" && st.waitingSince !== undefined) {
             // Chưa có event, đã quá SLA: y như chip "đang chạy" (thời gian chạy tới giờ xem, icon xoay), chỉ đổi sang màu đỏ
             metric = fmtChip(now - st.waitingSince);
@@ -243,11 +244,12 @@ export function Pipeline({ mode, flow, journey, selected, onSelect, diff }: Pipe
             metricIcon = "loader";
             spin = true;
           } else if (st.startedAt !== undefined && st.endedAt !== undefined) {
-            // Màu số thời gian theo SLA (trong / quá), icon theo trạng thái bước (xong / lỗi / lỗi phụ)
+            // Đã xong (thành công hay lỗi, chạy một hay nhiều lần): ✓ + thời gian, màu chỉ theo SLA (trong / quá).
+            // Lỗi đã thể hiện ở màu khối, chip không báo lại.
             const d = st.endedAt - st.startedAt;
             metric = fmtChip(d);
             metricTone = d > s.slaMs ? "risk" : "ok";
-            metricIcon = st.status === "fail" ? "x" : "check";
+            metricIcon = "check";
           } else if (st.waitingSince !== undefined) {
             // Chưa có event, còn trong hạn (quá hạn đã rơi vào nhánh "late" ở trên): cùng màu với khối "Đang chạy"
             metric = fmtChip(now - st.waitingSince);

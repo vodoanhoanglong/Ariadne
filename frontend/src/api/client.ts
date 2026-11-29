@@ -13,7 +13,6 @@ import type {
   JourneySummary,
   SearchQuery,
   Team,
-  TraceCall,
 } from "../types";
 import { mockApi } from "./mock";
 import { httpApi } from "./http";
@@ -29,8 +28,6 @@ export interface AriadneApi {
   getRecentJourneys(limit?: number): Promise<JourneySummary[]>;
   /** GET /api/journeys/:id?dt= → hành trình đã tính điểm gãy */
   getJourney(journeyId: string): Promise<JourneyDetail>;
-  /** GET /api/traces/:traceId → lời gọi phụ đọc từ tracing */
-  getTrace(traceId: string): Promise<TraceCall[]>;
   /** GET /api/journeys/:id/agent → tóm tắt, phân loại, bản nháp tin nhắn */
   getAgentSummary(journeyId: string): Promise<AgentSummary>;
   /** POST /api/flows/:code/versions/:ver/publish → bản nháp thành bản đang chạy (active_from = bây giờ); bản đang chạy cũ tự ngừng (active_to = bây giờ) */

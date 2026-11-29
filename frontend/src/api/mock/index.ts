@@ -6,7 +6,7 @@ import type { AriadneApi } from "../client";
 import type { Component, FlowSummary, FlowVersion, Journey, JourneyDetail, JourneySummary } from "../../types";
 import { branchTitles } from "../../domain/evaluate";
 import { resolveJourney } from "../../domain/version";
-import { AGENT, CALL_TEAM, COMPONENTS, DEMO_NOW, EVENTS, FLOW_META, FLOW_VERSIONS, JOURNEYS, TEAMS, TRACES } from "./data";
+import { AGENT, COMPONENTS, DEMO_NOW, EVENTS, FLOW_META, FLOW_VERSIONS, JOURNEYS, TEAMS } from "./data";
 
 const teams = TEAMS.map((t) => ({ ...t }));
 const components = COMPONENTS.map((c) => ({ ...c }));
@@ -46,7 +46,7 @@ function summarize(j: Journey, hitTid?: string): JourneySummary {
     match,
     overall: ev.overall,
     breakPoint: ev.breakPoint,
-    branches: branchTitles(flow, events),
+    branches: branchTitles(flow, ev.usedEdges),
     tids: events.filter((e) => e.tid).map((e) => e.tid!),
     track: ordered
       .filter((s) => ev.steps[s.stepCode].status !== "skip")
@@ -123,14 +123,6 @@ export const mockApi: AriadneApi = {
     return j ? delay(detail(j)) : fail("Không tìm thấy hành trình");
   },
 
-  getTrace: (traceId) =>
-    delay(
-      (TRACES[traceId] ?? []).map((c) => ({
-        ...c,
-        teamCode: components.find((x) => x.componentCode === c.target)?.teamCode ?? CALL_TEAM[c.target] ?? undefined,
-      })),
-      120,
-    ),
 
   getAgentSummary: (id) => {
     const a = AGENT[id];

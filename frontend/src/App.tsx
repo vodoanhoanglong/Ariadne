@@ -1,8 +1,5 @@
 import { useState } from "react";
 import type { SearchQuery } from "./types";
-import { isMock } from "./api/client";
-import { DEMO_NOW } from "./api/mock/data";
-import { fmtDay, fmtTime } from "./lib/format";
 import { CatalogProvider, ToastProvider, useRoute } from "./lib/hooks";
 import { Icon } from "./components/Icon";
 import { DEFAULT_QUERY, SearchPage } from "./pages/SearchPage";
@@ -67,21 +64,16 @@ export function App() {
                   ) : null}
                 </div>
               ))}
+              {/* Tài liệu cho team: trang tĩnh frontend/public/tai-lieu.html (nguồn ở docs/tai-lieu.html), mở tab mới */}
+              <div className="nav-group">
+                <a href={`${import.meta.env.BASE_URL}tai-lieu.html`} target="_blank" rel="noopener" className="nav-item">
+                  <Icon name="info" size={18} />
+                  <span>Tài liệu</span>
+                </a>
+              </div>
             </nav>
             <div className="side-foot">
-              {isMock ? (
-                <>
-                  <span className="mock-tag">Mock data</span>
-                  <span className="clock">
-                    Giờ demo
-                    <b>
-                      {fmtDay(DEMO_NOW)} {fmtTime(DEMO_NOW)}
-                    </b>
-                  </span>
-                </>
-              ) : (
-                <span className="mock-tag live">API thật</span>
-              )}
+              <span className="side-team">꧁ᵀᵉᵃᵐAura꧂</span>
             </div>
           </aside>
           <main className="main">{page}</main>
