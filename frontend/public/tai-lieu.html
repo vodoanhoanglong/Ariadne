@@ -170,7 +170,7 @@ dialog#tables::backdrop { background: rgba(10, 4, 8, .55); }
   <div class="why">
     <div><b>Vấn đề</b><p>Một giao dịch đi qua nhiều service của nhiều team. Khi khách khiếu nại, CS không tự biết giao dịch dừng ở đâu nên phải hỏi dev; dev lại dò log từng service. Mất nhiều vòng hỏi qua lại và dễ chuyển nhầm team.</p></div>
     <div><b>Giải pháp</b><p>Mỗi service gửi một event khi xong bước của mình. Ariadne ghép các event của cùng một giao dịch thành sơ đồ, so với SLA từng bước để biết bước nào đang chạy, kẹt hay lỗi, kèm service gây lỗi và kênh trực của team phụ trách.</p></div>
-    <div><b>Lợi ích</b><ul><li>CS tự trả lời khách: tiền đang ở đâu, cần chờ hay không.</li><li>Báo đúng team ngay lần đầu, có tin nhắn soạn sẵn.</li><li>Dev bớt bị hỏi; team thấy luồng của mình trên cùng một bản vẽ.</li><li>Service chỉ gửi event, không phải mở API.</li></ul></div>
+    <div><b>Lợi ích</b><ul><li>CS tự trả lời khách: tiền đang ở đâu, cần chờ hay không.</li><li>Báo đúng team ngay lần đầu, có tin nhắn soạn sẵn.</li><li>Không bị hỏi nhầm team: đúng team nhận việc, kèm bối cảnh để xử lý nhanh.</li><li>Ai trong công ty cũng hiểu các luồng đang chạy qua cùng một bản vẽ.</li><li>Service chỉ gửi event, không phải mở API.</li></ul></div>
   </div>
   <div class="hero-links">
     <a class="btn primary" href="https://ariadne-drab.vercel.app" target="_blank" rel="noopener">Mở sản phẩm</a>
@@ -178,7 +178,7 @@ dialog#tables::backdrop { background: rgba(10, 4, 8, .55); }
   </div>
   <div class="scope">
     <div class="s-done"><b>MVP (bản nộp)</b><span>Web Ariadne: tra cứu, hành trình, catalog, chạy bằng dữ liệu mẫu trong trình duyệt. Kèm khung BE trong <code>backend/</code> (Docker Compose Postgres, StarRocks, API; chưa cài đặt).</span></div>
-    <div class="s-later"><b>Giai đoạn sau</b><span>Cài đặt BE, SDK cho service, Kafka và Routine Load, đăng nhập, agent tóm tắt bằng LLM.</span></div>
+    <div class="s-later"><b>Giai đoạn sau</b><span>Cài đặt BE, SDK cho service, Kafka và Routine Load, đăng nhập, agent tóm tắt bằng LLM. Mở rộng ra các luồng nội bộ ngoài giao dịch: phê duyệt, campaign, segment, thông báo.</span></div>
   </div>
 </section>
 

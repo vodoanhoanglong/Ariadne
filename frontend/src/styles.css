@@ -1166,3 +1166,15 @@ a.jparent:hover .jparent-back { color: var(--ink); border-color: var(--line-stro
 .side-docs:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 @keyframes docs-pulse { 0%, 100% { box-shadow: 0 0 0 0 transparent; } 50% { box-shadow: 0 0 0 5px color-mix(in srgb, var(--accent) 22%, transparent); } }
 @media (prefers-reduced-motion: reduce) { .side-docs { animation: none; } }
+/* Top bar (≤860px): team name and docs button sit at the right end of the bar */
+@media (max-width: 860px) {
+  .side-foot { display: flex; flex-shrink: 0; margin: 0 0 0 auto; padding: 0; border-top: 0; gap: 10px; }
+}
+@media (max-width: 600px) {
+  .side { gap: 6px; }
+  .nav-item { padding: 7px 9px; }
+  .side-team { display: none; }
+  .side-docs { padding: 7px; }
+  .side-docs span { display: none; }
+  .retry-list .ttable th, .retry-list .ttable td { padding-left: 6px; padding-right: 6px; }
+}
