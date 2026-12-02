@@ -25,6 +25,10 @@ const EXAMPLES: { m: SearchMode; v: string; text: string }[] = [
   { m: "agent", v: "10471236", text: "Giao dịch đang chạy" },
   { m: "agent", v: "10562938", text: "Chờ nhà cung cấp rồi thành công" },
   { m: "agent", v: "10829475", text: "Kẹt sau điểm rẽ nhánh" },
+  { m: "agent", v: "10967431", text: "Đã nhận việc, còn trong SLA" },
+  { m: "agent", v: "10950172", text: "Đã nhận việc nhưng kẹt trong service" },
+  { m: "agent", v: "10983305", text: "Chuỗi gọi đồng bộ đang chờ nhau" },
+  { m: "agent", v: "10991184", text: "Chuỗi gọi lỗi ở bước cuối" },
 ];
 
 export const DEFAULT_QUERY: SearchQuery = { mode: "agent", value: "", from: "2026-11-24", to: "2026-11-25" };

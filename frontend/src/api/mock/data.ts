@@ -22,6 +22,7 @@ export const TEAMS: Team[] = [
   { teamCode: "gift", name: "Quà tặng", description: "Voucher và tiền thưởng sau giao dịch", contactChannel: "#gift-oncall", contactUrl: "https://slack.com/app_redirect?channel=gift-oncall", picDefault: "Ngô Bảo Trân", active: true },
   { teamCode: "bank", name: "Ngân hàng", description: "Nạp, rút tiền và kết nối NAPAS", contactChannel: "#bank-oncall", contactUrl: "https://slack.com/app_redirect?channel=bank-oncall", picDefault: "Phan Tuấn Kiệt", active: true },
   { teamCode: "risk", name: "Chống gian lận", description: "Chấm điểm rủi ro, chặn giao dịch đáng ngờ", contactChannel: "#risk-oncall", contactUrl: "https://slack.com/app_redirect?channel=risk-oncall", picDefault: "Đỗ Mai Anh", active: true },
+  { teamCode: "topup", name: "Nạp điện thoại", description: "Nạp tiền điện thoại, gói data cho mọi nhà mạng", contactChannel: "#topup-oncall", contactUrl: "https://slack.com/app_redirect?channel=topup-oncall", picDefault: "Lý Thanh Phong", active: true },
   { teamCode: "merchant", name: "Đối tác cửa hàng", description: "Báo kết quả thanh toán cho cửa hàng", contactChannel: "#merchant-oncall", contactUrl: "https://slack.com/app_redirect?channel=merchant-oncall", picDefault: "Huỳnh Nhật Nam", active: true },
 ];
 
@@ -41,6 +42,9 @@ export const COMPONENTS: Component[] = [
   { componentCode: "bank-transfer", layer: "BE", name: "Nạp tiền từ ngân hàng", description: "Nhận tiền từ ngân hàng chuyển vào ví", teamCode: "bank", active: true },
   { componentCode: "napas", layer: "BE", name: "Cổng NAPAS", description: "Kết nối mạng thanh toán liên ngân hàng NAPAS", teamCode: "bank", active: true },
   { componentCode: "bank-cashout", layer: "BE", name: "Rút tiền về ngân hàng", description: "Chuyển tiền từ ví về tài khoản ngân hàng", teamCode: "bank", active: false },
+  { componentCode: "topup", layer: "BE", name: "Nạp điện thoại", description: "Nhận lệnh nạp từ Lõi thanh toán, gọi cổng nhà mạng", teamCode: "topup", active: true },
+  { componentCode: "telco-gw", layer: "BE", name: "Cổng nhà mạng", description: "Kết nối Viettel, Vinaphone, Mobifone để nạp tiền", teamCode: "topup", active: true },
+  { componentCode: "carrier-viettel", layer: "BE", name: "Nhà mạng Viettel", description: "Nhà mạng, kết nối qua Cổng nhà mạng", teamCode: "topup", active: true, external: "Viettel, qua Cổng nhà mạng của team Nạp điện thoại" },
   { componentCode: "merchant-notify", layer: "BE", name: "Báo cửa hàng", description: "Báo cho cửa hàng biết đã nhận được tiền", teamCode: "merchant", active: true },
   { componentCode: "biller-evn", layer: "BE", name: "Điện lực EVN HCM", description: "Nhà cung cấp điện, kết nối qua Billpay", teamCode: "billpay", active: true, external: "EVN HCM, qua connector của Billpay" },
   { componentCode: "biller-water", layer: "BE", name: "Công ty cấp nước", description: "Nhà cung cấp nước, kết nối qua Billpay", teamCode: "billpay", active: true, external: "Nhà cung cấp nước, qua connector của Billpay" },
@@ -59,6 +63,8 @@ export const COMPONENTS: Component[] = [
 type S = [code: string, title: string, comp: string, slaMs: number, seq: number];
 const steps = (arr: S[]): FlowStep[] => arr.map(([stepCode, title, componentCode, slaMs, seq]) => ({ stepCode, title, componentCode, slaMs, seq }));
 const edges = (arr: [string, string][]): StepEdge[] => arr.map(([fromStep, toStep]) => ({ fromStep, toStep }));
+/** Cạnh gọi đồng bộ (request/response): bước sau chạy bên trong bước trước */
+const calls = (arr: [string, string][]): StepEdge[] => arr.map(([fromStep, toStep]) => ({ fromStep, toStep, kind: "call" }));
 
 const PAY3_STEPS = steps([
   ["BILL_INFO", "Truy vấn hóa đơn", "billpay", 3000, 10],
@@ -109,6 +115,7 @@ export const FLOW_META: Record<string, { name: string; ownerTeam: string; descri
   PAY_QR: { name: "Thanh toán QR tại quầy", ownerTeam: "payx", description: "Quét QR cửa hàng hoặc đưa mã cho thu ngân" },
   CASHIN: { name: "Nạp tiền vào ví", ownerTeam: "bank", description: "Ngân hàng liên kết, thẻ ATM qua NAPAS, VietQR" },
   PROMO_CASHBACK: { name: "Khuyến mãi sau giao dịch", ownerTeam: "promo", description: "Luồng con: trả cashback, xu sau giao dịch" },
+  TOPUP: { name: "Nạp tiền điện thoại", ownerTeam: "topup", description: "Nạp tiền, gói data; chuỗi gọi đồng bộ tới nhà mạng" },
   CASHOUT: { name: "Rút tiền về ngân hàng", ownerTeam: "bank", description: "Rút từ ví hoặc Túi Thần Tài về ngân hàng" },
 };
 
@@ -225,6 +232,21 @@ export const FLOW_VERSIONS: FlowVersion[] = [
     edges: edges([["CASHIN_INIT", "BANK_OTP"], ["BANK_OTP", "LEDGER"], ["BANK_OTP", "RESULT_FAIL"], ["LEDGER", "AFTER"], ["RESULT_FAIL", "AFTER"]]),
     note: "Bản nháp: bỏ bước Gửi NAPAS, Khởi tạo lệnh gọi NAPAS luôn nên SLA nới từ 2s lên 4s. Có bỏ bước nên publish trước khi deploy.",
   }),
+  fv("TOPUP", 1, {
+    status: "PUBLISHED",
+    publishedAt: at("09:00:00", "2026-10-15"),
+    activeFrom: at("09:00:00", "2026-10-15"),
+    steps: steps([
+      ["CONFIRM", "Xác nhận, PIN", "PaymentConfirm", 60000, 10],
+      ["PAY_ORDER", "Xử lý thanh toán", "payment-core", 20000, 20],
+      ["TOPUP_EXEC", "Nạp tiền", "topup", 15000, 30],
+      ["TELCO_CHARGE", "Gọi nhà mạng", "telco-gw", 10000, 40],
+    ]),
+    // Xác nhận xong thì Lõi thanh toán chạy (tuần tự). Từ đó là chuỗi request/response:
+    // Lõi thanh toán gọi Nạp tiền, Nạp tiền gọi Cổng nhà mạng; mỗi bên chờ response của bên kia rồi mới xong
+    edges: [...edges([["CONFIRM", "PAY_ORDER"]]), ...calls([["PAY_ORDER", "TOPUP_EXEC"], ["TOPUP_EXEC", "TELCO_CHARGE"]])],
+    note: "Luồng request/response: Xử lý thanh toán gọi đồng bộ Nạp tiền, Nạp tiền gọi đồng bộ Gọi nhà mạng. SLA của mỗi bước gồm cả thời gian chờ bước nó gọi.",
+  }),
   fv("CASHOUT", 1, {
     status: "DRAFT",
     steps: steps([
@@ -254,6 +276,10 @@ const J6 = "6a93d2e7-58c1-4f0b-9e46-c1b27f8d3a52";
 const J7 = "8e5b2f10-6c3d-4a7e-91b8-0d4c7a2e6f33";
 const J8 = "4b7d0e92-1f5a-4c68-a3d9-7e2b6c0f1a84";
 const J9 = "c5f1a7e3-2b90-4d6c-8e14-9a3b7d0c5e28";
+const J10 = "e1d47b20-8a35-4f6c-b912-3c0e5a7d9f16";
+const J11 = "a7c3e915-2d48-4b0f-8e61-5f9b2c7d0a33";
+const J12 = "d2f86b41-7e09-4c35-a1d8-6b4e0f9c2e57";
+const J13 = "f4a19c62-3b7e-4d50-9c2a-8e1d5b7f0c94";
 
 const ev = (
   stepCode: string,
@@ -398,6 +424,59 @@ const MOCK_JOURNEYS: MockJourney[] = [
     ],
   },
   {
+    // Kẹt trong service: SDK gửi 2 event mỗi lần chạy bước (RUNNING lúc nhận việc, kết quả lúc xong).
+    // Gạch nợ đã gửi RUNNING lúc 10:42:40 nhưng chưa có event kết thúc, quá SLA 30 giây tính từ lúc nhận việc.
+    // Khác J1 (Gạch nợ chưa có event nào): ở đây Billpay đã nhận việc, kẹt nằm trong service Billpay
+    journeyId: J10, journeyDt: DAY, agentId: "10950172", startedAt: at("10:42:28.000"), flowCode: "PAY_INAPP",
+    events: [
+      ev("BILL_INFO", true, "10:42:28.000", "10:42:28.360", { traceId: "v001a2b3c4d5", extra: { bill: "Điện 11/2026", amount: "480.000đ" } }),
+      ev("CHECKOUT", true, "10:42:33.100", "10:42:33.700", { traceId: "v112b3c4d5e6", extra: { purchaseId: "PO-E4B9C0…" } }),
+      ev("CONFIRM", true, "10:42:33.800", "10:42:40.200", { traceId: "v223c4d5e6f7", extra: { sof: "Ví MoMo" } }),
+      ev("FRAUD_SCORE", true, "10:42:40.250", "10:42:40.320", { traceId: "v334d5e6f708", extra: { score: "9/100, cho qua" } }),
+      ev("SOF_DEBIT", true, "10:42:40.360", "10:42:40.480", { traceId: "v445e6f70819", extra: { amount: "480.000đ", source: "Ví MoMo" } }),
+      ev("LEDGER", true, "10:42:40.520", "10:42:40.590", { tid: "91530320416", traceId: "v556f708192a" }),
+      // Event bắt đầu: chỉ có started_at. Event kết thúc (kèm ended_at, calls) sẽ ghi đè cùng khóa step_code + tid
+      { stepCode: "BILLER_SETTLE", status: "RUNNING", startedAt: at("10:42:40.700"), tid: "91530320417", traceId: "v667081920ab", extra: { bill: "Điện", amount: "480.000đ" } },
+    ],
+  },
+  {
+    // Đã nhận việc, còn trong SLA: Gạch nợ gửi RUNNING lúc 10:43:50, tới giờ xem mới 10 giây trên hạn 30 giây
+    journeyId: J11, journeyDt: DAY, agentId: "10967431", startedAt: at("10:43:36.000"), flowCode: "PAY_INAPP",
+    events: [
+      ev("BILL_INFO", true, "10:43:36.000", "10:43:36.310", { traceId: "x001a2b3c4d5", extra: { bill: "Nước 11/2026", amount: "300.000đ" } }),
+      ev("CHECKOUT", true, "10:43:40.100", "10:43:40.650", { traceId: "x112b3c4d5e6", extra: { purchaseId: "PO-B17D2A…" } }),
+      ev("CONFIRM", true, "10:43:40.700", "10:43:49.400", { traceId: "x223c4d5e6f7", extra: { sof: "Ví MoMo" } }),
+      ev("FRAUD_SCORE", true, "10:43:49.450", "10:43:49.520", { traceId: "x334d5e6f708", extra: { score: "5/100, cho qua" } }),
+      ev("SOF_DEBIT", true, "10:43:49.560", "10:43:49.680", { traceId: "x445e6f70819", extra: { amount: "300.000đ", source: "Ví MoMo" } }),
+      ev("LEDGER", true, "10:43:49.720", "10:43:49.790", { tid: "91530321870", traceId: "x556f708192a" }),
+      { stepCode: "BILLER_SETTLE", status: "RUNNING", startedAt: at("10:43:50.000"), tid: "91530321871", traceId: "x667081920ab", extra: { bill: "Nước", amount: "300.000đ" } },
+    ],
+  },
+  {
+    // Chuỗi request/response đang chạy: Xử lý thanh toán chờ Nạp tiền, Nạp tiền chờ Gọi nhà mạng.
+    // Cả 3 bước đã gửi RUNNING, chưa bước nào xong; Gọi nhà mạng đang chờ Viettel, còn trong SLA 10 giây
+    journeyId: J12, journeyDt: DAY, agentId: "10983305", startedAt: at("10:43:49.000"), flowCode: "TOPUP",
+    events: [
+      ev("CONFIRM", true, "10:43:49.000", "10:43:55.000", { traceId: "y001a2b3c4d5", extra: { phone: "098•••5521", amount: "100.000đ", telco: "Viettel" } }),
+      { stepCode: "PAY_ORDER", status: "RUNNING", startedAt: at("10:43:55.100"), tid: "91530322310", traceId: "y112b3c4d5e6", extra: { amount: "100.000đ", sof: "Ví MoMo" } },
+      { stepCode: "TOPUP_EXEC", status: "RUNNING", startedAt: at("10:43:55.300"), traceId: "y223c4d5e6f7", extra: { phone: "098•••5521", telco: "Viettel" } },
+      { stepCode: "TELCO_CHARGE", status: "RUNNING", startedAt: at("10:43:55.500"), traceId: "y334d5e6f708", extra: { telco: "Viettel", amount: "100.000đ" } },
+    ],
+  },
+  {
+    // Chuỗi request/response bị lỗi ở bước cuối: Gọi nhà mạng lỗi -63 vì Viettel không phản hồi.
+    // Nạp tiền và Xử lý thanh toán cũng FAILED (lỗi lan ngược), nhưng calls của hai bước này ghi lời gọi sang bước
+    // nó gọi bị lỗi, nên chỉ cảnh báo. Gốc lỗi là Gọi nhà mạng: calls của nó không có lời gọi lỗi sang bước nào.
+    // Xử lý thanh toán bọc lỗi thành mã riêng 2010: không cần cùng mã, chỉ dựa vào calls
+    journeyId: J13, journeyDt: DAY, agentId: "10991184", startedAt: at("10:40:02.000"), flowCode: "TOPUP",
+    events: [
+      ev("CONFIRM", true, "10:40:02.000", "10:40:08.000", { traceId: "z001a2b3c4d5", extra: { phone: "097•••1830", amount: "50.000đ", telco: "Viettel" } }),
+      ev("PAY_ORDER", false, "10:40:08.100", "10:40:18.800", { tid: "91530319001", traceId: "z112b3c4d5e6", error: { code: "2010", message: "Nạp tiền thất bại, đã mở lại tiền tạm giữ" }, extra: { amount: "50.000đ", sof: "Ví MoMo" } }),
+      ev("TOPUP_EXEC", false, "10:40:08.300", "10:40:18.600", { traceId: "z223c4d5e6f7", error: { code: "-63", message: "Nhà mạng Viettel không phản hồi sau 10 giây" }, extra: { phone: "097•••1830", telco: "Viettel" } }),
+      ev("TELCO_CHARGE", false, "10:40:08.500", "10:40:18.520", { traceId: "z334d5e6f708", error: { code: "-63", message: "Nhà mạng Viettel không phản hồi sau 10 giây", component: "carrier-viettel" }, extra: { telco: "Viettel", amount: "50.000đ" } }),
+    ],
+  },
+  {
     // Pending rồi thành công: Gạch nợ chưa có phản hồi từ EVN nên chuyển Xử lý pending, thử lại vài lần rồi EVN xác nhận
     journeyId: J6, journeyDt: DAY, agentId: "10562938", startedAt: at("10:33:00.000"), flowCode: "PAY_INAPP",
     events: [
@@ -442,6 +521,7 @@ const E = {
   bankLimit: ["51", "Ngân hàng từ chối: vượt hạn mức giao dịch trong ngày"] as [string, string],
   bankMaint: ["-86002", "Nguồn ngân hàng liên kết đang bảo trì"] as [string, string],
   kindleUsed: ["1006", "Khuyến mãi từ chối: khách đã nhận quà sau thanh toán trong tháng"] as [string, string],
+  viettelTimeout: ["-63", "Nhà mạng Viettel không phản hồi sau 10 giây"] as [string, string],
 };
 /** Một lần thử trước lần cuối của lời gọi có gọi lại (calls[].retries) */
 const tryOf = (ok: boolean, msVal: number, error?: [code: string, message: string]): StepCallTry => ({ ok, ms: msVal, error: error ? { code: error[0], message: error[1] } : undefined });
@@ -465,6 +545,10 @@ const CALLS_BY_TRACE: Record<string, MockCall[]> = {
   p778192a3b4c: [{ ...c("biller-evn", "Hỏi lại kết quả gạch nợ", true, 820), retries: [tryOf(false, 60000, E.evnNoResult), tryOf(false, 60000, E.evnNoResult)] }],
   u667081920ab: [c("billpay", "Mở phiên gạch nợ theo lô", true, 35), { ...c("biller-evn", "Gạch nợ điện T11", true, 600, undefined, "91530312201"), retries: [tryOf(false, 160, E.evnBusy)] }, c("biller-water", "Gạch nợ nước T10", false, 880, E.waterPaid, "91530312202"), c("biller-water", "Gạch nợ nước T11", false, 790, E.waterPaid, "91530312203"), c("biller-evn", "Gạch nợ điện T10", false, 30000, E.evnTimeout, "91530312204")],
   u99a3b4c5d6e: [c("kindle", "Kích hoạt quà sau thanh toán", false, 240, E.kindleUsed)],
+  // Chuỗi gọi TOPUP lỗi: mỗi bước ghi lời gọi sang bước nó gọi; bước cuối ghi lời gọi ra nhà mạng
+  z112b3c4d5e6: [c("sof", "Tạm giữ tiền", true, 40), c("topup", "Gửi lệnh nạp", false, 10500, E.viettelTimeout), c("sof", "Mở lại tiền tạm giữ", true, 60)],
+  z223c4d5e6f7: [c("telco-gw", "Gửi lệnh tới cổng nhà mạng", false, 10250, E.viettelTimeout)],
+  z334d5e6f708: [c("carrier-viettel", "Nạp tiền Viettel", false, 10000, E.viettelTimeout)],
   u77819203a4b: [c("core", "Hoàn tiền nước T10 về ví", true, 620, undefined, "91530312290"), c("core", "Hoàn tiền nước T11 về ví", true, 540, undefined, "91530312291"), c("core", "Hoàn tiền điện T10 về ví", true, 650, undefined, "91530312292")],
 };
 
@@ -582,6 +666,48 @@ export const AGENT: Record<string, MockAgent> = {
     actions: [
       { label: "Trả lời CSKH", primary: true, draft: "Hóa đơn điện T11 của anh/chị đã thanh toán thành công. Hai hóa đơn nước đã được thanh toán ở kênh khác nên nhà cung cấp từ chối; hóa đơn điện T10 chưa gạch nợ được do nhà cung cấp không phản hồi. MoMo đã hoàn 1.200.000đ về Ví MoMo lúc 10:38, anh/chị có thể thanh toán lại hóa đơn điện T10." },
       { label: "Báo Billpay", to: "#billpay-oncall", draft: "[Ariadne] PAY_INAPP v4, Gạch nợ (BILLER_SETTLE): EVN HCM timeout -63 ở TID 91530312204, connector đã hủy và hoàn tiền. Journey 4b7d0e92…1a84." },
+    ],
+  },
+  [J10]: {
+    verdict: "Kẹt trong Gạch nợ: Billpay đã nhận việc nhưng chưa xong",
+    side: "system",
+    moneyState: "Đã trừ 480.000đ khỏi Ví MoMo",
+    summary: "Billpay nhận lệnh gạch nợ lúc 10:42:40 (có event bắt đầu, TID 91530320417) và đã xử lý hơn 1 phút, quá SLA 30 giây, chưa có event kết thúc. Việc đã tới tay Billpay nên không phải lỗi chuyển giữa các bước: cần Billpay kiểm tra lệnh đang treo trong service hay ở lời gọi sang nhà cung cấp.",
+    evidence: [{ stepCode: "LEDGER", ref: "TID 91530320416" }, { stepCode: "BILLER_SETTLE", ref: "RUNNING từ 10:42:40, chưa có event kết thúc" }],
+    actions: [
+      { label: "Báo Billpay", to: "#billpay-oncall", primary: true, draft: "[Ariadne] PAY_INAPP v4: Gạch nợ (BILLER_SETTLE) đã nhận việc lúc 10:42:40 nhưng chưa xong, quá SLA 30s. TID 91530320417, journey e1d47b20…9f16. Nhờ kiểm tra lệnh đang treo trong service hay ở lời gọi nhà cung cấp." },
+      { label: "Trả lời CSKH", draft: "Giao dịch đã trừ tiền và đang được xử lý với nhà cung cấp điện. Kết quả sẽ có trong tối đa 24 giờ, nếu không thành công tiền sẽ tự hoàn về ví. Anh/chị không cần thao tác thêm." },
+    ],
+  },
+  [J11]: {
+    verdict: "Đang chạy: Billpay đã nhận lệnh gạch nợ, còn trong SLA",
+    side: "none",
+    moneyState: "Đã trừ 300.000đ khỏi Ví MoMo",
+    summary: "Billpay nhận lệnh gạch nợ lúc 10:43:50 (TID 91530321871), đã xử lý 10 giây, còn trong SLA 30 giây. Chưa cần báo team. Nếu tới 10:44:20 vẫn chưa xong thì chuyển thành Đang kẹt và báo Billpay.",
+    evidence: [{ stepCode: "LEDGER", ref: "TID 91530321870" }, { stepCode: "BILLER_SETTLE", ref: "RUNNING từ 10:43:50" }],
+    actions: [
+      { label: "Trả lời CSKH", primary: true, draft: "Giao dịch thanh toán hóa đơn nước 300.000đ của anh/chị đang được nhà cung cấp xử lý. Anh/chị vui lòng chờ trong giây lát, kết quả sẽ được thông báo ngay trong ứng dụng." },
+    ],
+  },
+  [J12]: {
+    verdict: "Đang chạy: chuỗi gọi đang chờ nhà mạng trả kết quả",
+    side: "none",
+    moneyState: "Đang giữ 100.000đ trong Ví MoMo, chưa trừ hẳn",
+    summary: "Ba bước đang chờ nhau theo chuỗi gọi đồng bộ: Xử lý thanh toán chờ Nạp tiền, Nạp tiền chờ Gọi nhà mạng. Gọi nhà mạng đang chờ Viettel, đã 4,5 giây, còn trong SLA 10 giây. Chưa cần làm gì; nếu chậm thì team cần báo là Nạp điện thoại, không phải Lõi thanh toán.",
+    evidence: [{ stepCode: "TELCO_CHARGE", ref: "RUNNING từ 10:43:55, bước sâu nhất của chuỗi" }, { stepCode: "PAY_ORDER", ref: "TID 91530322310, đang chờ Nạp tiền" }],
+    actions: [
+      { label: "Trả lời CSKH", primary: true, draft: "Lệnh nạp 100.000đ cho số 098•••5521 đang được nhà mạng xử lý. Anh/chị vui lòng chờ trong giây lát, nếu không thành công tiền sẽ không bị trừ." },
+    ],
+  },
+  [J13]: {
+    verdict: "Lỗi gốc ở Gọi nhà mạng: Viettel không phản hồi",
+    side: "partner",
+    moneyState: "Chưa trừ tiền, tiền tạm giữ đã mở lại",
+    summary: "Gọi nhà mạng lỗi -63 vì Viettel không phản hồi sau 10 giây. Lỗi lan ngược lên Nạp tiền và Xử lý thanh toán: hai bước này cũng trả lỗi, nhưng calls cho thấy chúng chỉ nhận lỗi từ bước nó gọi, nên chỉ cảnh báo vàng. Cần báo team Nạp điện thoại, không phải Lõi thanh toán.",
+    evidence: [{ stepCode: "TELCO_CHARGE", ref: "-63 · lời gọi Viettel lỗi, gốc lỗi" }, { stepCode: "TOPUP_EXEC", ref: "calls: gọi Cổng nhà mạng lỗi" }, { stepCode: "PAY_ORDER", ref: "2010 · calls: gọi Nạp tiền lỗi" }],
+    actions: [
+      { label: "Báo Nạp điện thoại", to: "#topup-oncall", primary: true, draft: "[Ariadne] TOPUP v1: Gọi nhà mạng (TELCO_CHARGE) lỗi -63, Viettel không phản hồi sau 10s. Lỗi lan lên Nạp tiền và Xử lý thanh toán (TID 91530319001). Journey f4a19c62…0c94." },
+      { label: "Trả lời CSKH", draft: "Lệnh nạp 50.000đ cho số 097•••1830 chưa thành công do nhà mạng không phản hồi. Tiền chưa bị trừ, anh/chị có thể nạp lại sau ít phút." },
     ],
   },
   [J5]: {

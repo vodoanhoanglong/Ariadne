@@ -23,6 +23,7 @@ export function ErrCode({ code, tone, onClick, mono = true }: { code: string; to
 }
 
 /** Kết quả của một lời gọi phụ: Success / Failed, cùng kiểu viên tròn */
-export function CallResult({ ok }: { ok: boolean }) {
+export function CallResult({ ok, running }: { ok: boolean; running?: boolean }) {
+  if (running) return <span className="err-pill t-run">Running</span>;
   return <span className={`err-pill ${ok ? "t-ok" : "t-risk"}`}>{ok ? "Success" : "Failed"}</span>;
 }

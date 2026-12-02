@@ -2,7 +2,7 @@
  * Thời gian từng bước, đo theo ngưỡng SLA của chính bước đó (không dùng chung một trục giờ):
  *  thanh dài từ 0 tới 2× SLA, vạch giữa là hạn SLA. Thanh vượt vạch = chậm hơn SLA; chạm mép phải = chậm gấp đôi trở lên.
  *  Màu chỉ có hai: xanh là trong SLA, đỏ là quá SLA (kể cả bước đang chạy, bước lỗi).
- *  Bước chưa có event: tính từ lúc bước trước xong tới giờ xem, cột "Thực tế" có chấm nhấp nháy = số còn đang đếm.
+ *  Bước chưa có event: tính từ lúc bước trước xong tới giờ xem. Bước đã nhận việc (RUNNING): tính từ lúc nhận việc, cột "Thực tế" có chấm nhấp nháy = số còn đang đếm.
  */
 import type { JourneyDetail } from "../types";
 import { fmtDur } from "../lib/format";
@@ -19,7 +19,8 @@ export function Waterfall({ jd, selected, onSelect }: { jd: JourneyDetail; selec
     .filter((s) => jd.eval.steps[s.stepCode].status !== "skip")
     .map((s) => {
       const x = jd.eval.steps[s.stepCode];
-      const waiting = x.startedAt === undefined;
+      // Đang chờ: chưa có event, hoặc đã nhận việc (event RUNNING) mà chưa có event kết thúc
+      const waiting = x.status === "late" || x.status === "run";
       // Đã có event nhưng không có giờ kết thúc (ended_at rỗng): không tính được thời gian, không vẽ thanh
       const unknown = !waiting && x.endedAt === undefined;
       const ms = waiting ? now - (x.waitingSince ?? now) : unknown ? 0 : x.endedAt! - x.startedAt!;
@@ -77,7 +78,7 @@ export function WaterfallLegend() {
       title: "Cách đọc",
       rows: [
         { mark: <i className="sw-line" />, label: "Hạn SLA", desc: "Vạch giữa thanh; mép phải là gấp đôi SLA" },
-        { mark: <Icon name="loader" size={14} className="spin live-spin" />, label: "Chưa xong", desc: "Chưa có event, số còn đang đếm" },
+        { mark: <Icon name="loader" size={14} className="spin live-spin" />, label: "Chưa xong", desc: "Chưa có event kết thúc, số còn đang đếm" },
       ],
     },
   ];

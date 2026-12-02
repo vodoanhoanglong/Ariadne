@@ -1113,6 +1113,7 @@ a.jparent:hover .jparent-back { color: var(--ink); border-color: var(--line-stro
 .err-pill { --c: var(--risk); display: inline-flex; align-items: center; gap: 5px; padding: 2px 9px; border: 0; border-radius: 99px; font: inherit; font-size: 12px; font-weight: 600; line-height: 1.5; white-space: nowrap; color: var(--c); background: color-mix(in srgb, var(--c) 15%, var(--bg)); }
 .err-pill.t-warn { --c: var(--warn); }
 .err-pill.t-ok { --c: var(--ok); }
+.err-pill.t-run { --c: var(--run); }
 .err-pill.mono { font-family: var(--font-mono); font-size: 11.5px; }
 .err-pill.is-btn { cursor: pointer; transition: background .12s; }
 .err-pill.is-btn:hover { background: color-mix(in srgb, var(--c) 25%, var(--bg)); }

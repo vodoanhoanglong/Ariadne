@@ -30,7 +30,7 @@ CREATE TABLE journey_step_event (
   step_code       VARCHAR(64)   NOT NULL,
   tid             VARCHAR(64)   NOT NULL DEFAULT '' COMMENT 'TID do bước này sinh ra; rỗng nếu không có',
   flow_code       VARCHAR(64)   NOT NULL,
-  status          VARCHAR(16)   NOT NULL COMMENT 'SUCCESS | FAILED. SUCCESS kèm error = lỗi phụ (bước vẫn xong)',
+  status          VARCHAR(16)   NOT NULL COMMENT 'RUNNING (SDK gửi lúc nhận việc, event kết thúc cùng khóa ghi đè) | SUCCESS | FAILED. SUCCESS kèm error = lỗi phụ (bước vẫn xong)',
   started_at      DATETIME      NOT NULL,
   ended_at        DATETIME,
   error_code      VARCHAR(64)            COMMENT 'Mã lỗi dạng số do service trả, ví dụ -63, 4105, 51',

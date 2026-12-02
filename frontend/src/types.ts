@@ -54,6 +54,11 @@ export interface FlowStep {
 export interface StepEdge {
   fromStep: string;
   toStep: string;
+  /**
+   * "call": gọi đồng bộ (request/response). Bước sau chạy bên trong bước trước: bước trước gọi sang, chờ response rồi mới xong.
+   * Không có: tuần tự, bước sau chạy khi bước trước đã xong (event-driven hoặc service điều phối gọi lần lượt).
+   */
+  kind?: "call";
 }
 
 export interface FlowVersion {
@@ -99,7 +104,12 @@ export interface CatalogSnapshot {
 
 /* ---------- Event / Runtime ---------- */
 
-export type EventStatus = "SUCCESS" | "FAILED";
+/**
+ * SDK gửi 2 event cho mỗi lần chạy bước, cùng khóa (step_code, tid), dòng sau ghi đè dòng trước:
+ *  - RUNNING lúc service nhận việc (chỉ có started_at): Ariadne biết service đã nhận và đang xử lý.
+ *  - SUCCESS / FAILED lúc xong, kèm ended_at, error, calls.
+ */
+export type EventStatus = "SUCCESS" | "FAILED" | "RUNNING";
 
 export interface StepError {
   code: string;
@@ -189,6 +199,19 @@ export interface StepState {
   /** Bước chưa có event: mốc bắt đầu chờ và hạn SLA */
   waitingSince?: number;
   dueAt?: number;
+  /**
+   * Service đã nhận việc: có event RUNNING mà chưa có event kết thúc. waitingSince là lúc nhận việc, hạn SLA tính từ đó.
+   * Không có cờ này mà đang chờ = bước chưa có event nào, hạn tính từ lúc bước trước xong.
+   */
+  received?: boolean;
+  /**
+   * Lỗi lan ngược trong chuỗi gọi đồng bộ: bước này FAILED vì bước nó gọi (cạnh "call") lỗi, thấy trong calls
+   * (lời gọi sang component của bước đó có ok = false). Bước gốc lỗi là bước lỗi không có lời gọi lỗi nào sang bước khác.
+   * UI tô vàng (cảnh báo), không tính là điểm gãy.
+   */
+  causedBy?: string;
+  /** Đang chờ response của bước nó gọi đồng bộ (cạnh "call") mà bước đó cũng chưa xong: chờ nhau theo chuỗi */
+  waitingOn?: string;
   /** Đang chờ sau một điểm rẽ nhánh mà chưa biết đi nhánh nào: bước rẽ nhánh đó. Mọi nhánh cùng chờ, cùng hạn */
   waitAfter?: string;
 }

@@ -11,7 +11,7 @@ import type { FlowStep, FlowSummary, FlowVersion, FlowVersionSummary } from "../
 import { fmtDay, fmtDur, fmtHM } from "../lib/format";
 import { flowHref, go, useAsync, useCatalog } from "../lib/hooks";
 import { diffFlow, type FlowDiff } from "../domain/diff";
-import { initStepOf, outEdges } from "../domain/evaluate";
+import { initStepOf, outEdges, seqOutEdges } from "../domain/evaluate";
 import { Icon } from "../components/Icon";
 import { Pipeline, PipelineLegend, type MapDiff } from "../components/Pipeline";
 import { ChannelChip, Person } from "../components/StepPanel";
@@ -30,9 +30,10 @@ type Tone = "live" | "old" | "draft";
 /**
  * SLA tối đa: tổng SLA theo đường dài nhất từ bước đầu tới bước cuối, coi mỗi bước dùng hết SLA của nó.
  * = thời gian lâu nhất một giao dịch có thể đi hết luồng mà chưa bước nào quá hạn.
+ * Chỉ đi theo đường tuần tự: bước được gọi đồng bộ chạy bên trong bước gọi nó, SLA của bước gọi đã gồm thời gian chờ.
  */
 function maxSla(fv: FlowVersion): { ms: number; path: string[] } {
-  const out = outEdges(fv);
+  const out = seqOutEdges(fv);
   const sla = Object.fromEntries(fv.steps.map((s) => [s.stepCode, s.slaMs]));
   const memo: Record<string, { ms: number; path: string[] }> = {};
   const walk = (c: string): { ms: number; path: string[] } => {

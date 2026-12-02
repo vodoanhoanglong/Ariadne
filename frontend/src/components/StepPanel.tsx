@@ -28,7 +28,12 @@ export function StepPanel({ jd, stepCode, onShowChildren }: { jd: JourneyDetail;
   const now = jd.evaluatedAt;
   const warn = jd.eval.warnings.filter((w) => w.stepCode === stepCode);
   // Xong một phần (hoặc nhiều lần chạy): kèm "phần thành công / tổng phần"
-  const label = st.parts ? `${STEP_LABEL[st.status]} ${st.parts.ok}/${st.parts.total}` : STEP_LABEL[st.status];
+  const base = st.parts ? `${STEP_LABEL[st.status]} ${st.parts.ok}/${st.parts.total}` : STEP_LABEL[st.status];
+  // Chuỗi gọi đồng bộ: bước đang chờ response của bước nó gọi
+  const waitTitle = st.waitingOn ? jd.flow.steps.find((s) => s.stepCode === st.waitingOn)?.title ?? st.waitingOn : undefined;
+  // Lỗi lan ngược: bước này lỗi vì bước nó gọi lỗi (thấy trong calls), tô vàng
+  const causeTitle = st.causedBy ? jd.flow.steps.find((s) => s.stepCode === st.causedBy)?.title ?? st.causedBy : undefined;
+  const label = causeTitle ? `Lỗi do ${causeTitle}` : waitTitle ? `${base} · chờ ${waitTitle}` : base;
   const waiting = st.status === "late" || st.status === "run";
   const actual = waiting ? now - (st.waitingSince ?? now) : st.startedAt !== undefined && st.endedAt !== undefined ? st.endedAt - st.startedAt : undefined;
   // TID của bước (mỗi lần chạy một TID), bỏ trùng
@@ -56,7 +61,7 @@ export function StepPanel({ jd, stepCode, onShowChildren }: { jd: JourneyDetail;
             <div>
               <dt>Trạng thái</dt>
               <dd>
-                <span className={`sd-state s-${st.status}`}>
+                <span className={`sd-state s-${st.causedBy ? "partial" : st.status}`}>
                   <i />
                   {label}
                 </span>
@@ -71,7 +76,7 @@ export function StepPanel({ jd, stepCode, onShowChildren }: { jd: JourneyDetail;
               </div>
             ) : null}
             {waiting ? (
-              // Cùng dòng "Lúc chạy" với bước đã xong: bắt đầu tính từ lúc bước trước xong, chưa có giờ kết thúc
+              // Cùng dòng "Lúc chạy" với bước đã xong: tính từ lúc nhận việc, hoặc từ lúc bước trước xong nếu chưa có event
               <div>
                 <dt>Lúc chạy</dt>
                 <dd className="num">
@@ -106,7 +111,7 @@ export function StepPanel({ jd, stepCode, onShowChildren }: { jd: JourneyDetail;
                 <dt>Mã lỗi</dt>
                 <dd className="sd-tids">
                   {stopErrors.map((e, i) => (
-                    <ErrButton key={i} e={e} tone="risk" />
+                    <ErrButton key={i} e={e} tone={st.causedBy ? "warn" : "risk"} />
                   ))}
                 </dd>
               </div>
@@ -306,7 +311,7 @@ function RunTable({ runs, tone }: { runs: StepEvent[]; tone: ErrTone }) {
                   <td className="nowrap">{e.tid ? <code>{e.tid}</code> : <span className="muted">—</span>}</td>
                   <td>{runHint(e) ?? <span className="muted">—</span>}</td>
                   <td>
-                    <CallResult ok={e.status === "SUCCESS"} />
+                    <CallResult ok={e.status === "SUCCESS"} running={e.status === "RUNNING"} />
                   </td>
                   <td className="nowrap">
                     {calls.length ? (
@@ -343,7 +348,7 @@ function RunModal({ ev, tone, onClose }: { ev: StepEvent; tone: ErrTone; onClose
   // Một popup duy nhất, chỉ đổi nội dung: không đóng mở lại khi chuyển qua lại giữa event và lời gọi
   const head = call
     ? callHead(call, ev)
-    : { title: runHint(ev) ?? ev.tid ?? "Event", badge: <CallResult ok={ev.status === "SUCCESS"} /> };
+    : { title: runHint(ev) ?? ev.tid ?? "Event", badge: <CallResult ok={ev.status === "SUCCESS"} running={ev.status === "RUNNING"} /> };
   return (
     <Modal title={head.title} badge={head.badge} onClose={onClose} onBack={call ? () => setCall(null) : undefined}>
       {call ? (
@@ -417,7 +422,7 @@ function EventData({ e, tone }: { e: StepEvent; tone: ErrTone }) {
         <div>
           <dt>Kết quả</dt>
           <dd>
-            <CallResult ok={e.status === "SUCCESS"} />
+            <CallResult ok={e.status === "SUCCESS"} running={e.status === "RUNNING"} />
           </dd>
         </div>
         <div>
@@ -471,7 +476,7 @@ function EventData({ e, tone }: { e: StepEvent; tone: ErrTone }) {
 function TimeRange({ e }: { e: StepEvent }) {
   return (
     <>
-      {fmtTime(e.startedAt)} → {e.endedAt ? fmtTime(e.endedAt) : <span className="muted">—</span>}
+      {fmtTime(e.startedAt)} → {e.endedAt ? fmtTime(e.endedAt) : <span className="muted">{e.status === "RUNNING" ? "chưa xong" : "—"}</span>}
     </>
   );
 }

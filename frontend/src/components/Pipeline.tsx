@@ -24,7 +24,7 @@ import {
 import "@xyflow/react/dist/style.css";
 import type { FlowStep, FlowVersion, JourneyDetail, StepEdge, StepStatus } from "../types";
 import { layoutFlow } from "../lib/layout";
-import { edgeKey, initStepOf, outEdges } from "../domain/evaluate";
+import { edgeKey, initStepOf, seqOutEdges } from "../domain/evaluate";
 import { fmtChip, fmtDur, STEP_LABEL } from "../lib/format";
 import { useCatalog, useWidth } from "../lib/hooks";
 import { Icon } from "./Icon";
@@ -48,6 +48,8 @@ interface StepData extends Record<string, unknown> {
   /** Khối lớn: mã bước, team, và số đo bên phải (bản đồ: SLA; hành trình: thời gian chạy, quá hạn, x/y) */
   map?: { code: string; team: string; metric: string; metricTone?: ChipTone; metricIcon?: string; spin?: boolean };
   badge?: { text: string; tone: Tone };
+  /** Nhãn trạng thái đọc cho trình đọc màn hình khi khác nhãn chuẩn (ví dụ "Lỗi do Gọi nhà mạng") */
+  statusLabel?: string;
   selected: boolean;
   branch: boolean;
   init: boolean;
@@ -98,7 +100,7 @@ const StepNode = memo(function StepNode({ data }: NodeProps<StepNodeT>) {
           type="button"
           className={`pnode pnode-map s-${st}${data.selected ? " is-sel" : ""}${data.onSelect ? "" : " is-static"}`}
           onClick={data.onSelect}
-          aria-label={`${data.title} (${data.map.code})${st === "del" ? ": đã bỏ ở bản này" : st !== "plain" && st !== "new" && st !== "mod" ? `: ${STEP_LABEL[st as StepStatus]}` : ""}`}
+          aria-label={`${data.title} (${data.map.code})${st === "del" ? ": đã bỏ ở bản này" : st !== "plain" && st !== "new" && st !== "mod" ? `: ${data.statusLabel ?? STEP_LABEL[st as StepStatus]}` : ""}`}
           aria-pressed={data.selected}
         >
           <MapNodeBody data={data} />
@@ -110,7 +112,7 @@ const StepNode = memo(function StepNode({ data }: NodeProps<StepNodeT>) {
     );
   const plain = st === "plain" || st === "new" || st === "mod" || st === "del";
   const icon = plain ? (data.branch ? "branch" : null) : STATUS_ICON[st as StepStatus];
-  const label = plain ? data.title : `${data.title}: ${STEP_LABEL[st as StepStatus]}`;
+  const label = plain ? data.title : `${data.title}: ${data.statusLabel ?? STEP_LABEL[st as StepStatus]}`;
   return (
     <>
       <Handle type="target" position={Position.Left} id="l" className="h-hidden" isConnectable={false} />
@@ -141,7 +143,7 @@ const StepNode = memo(function StepNode({ data }: NodeProps<StepNodeT>) {
 
 /** Đường gấp khúc, chỗ rẽ dọc đặt ở `cx` (khe giữa hai cột) */
 function RouteEdge({ sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition, data, markerEnd, style }: EdgeProps) {
-  const [path] = getSmoothStepPath({
+  const [path, labelX, labelY] = getSmoothStepPath({
     sourceX,
     sourceY,
     sourcePosition,
@@ -151,7 +153,23 @@ function RouteEdge({ sourceX, sourceY, targetX, targetY, sourcePosition, targetP
     borderRadius: 10,
     centerX: (data as { cx?: number } | undefined)?.cx,
   });
-  return <BaseEdge path={path} markerEnd={markerEnd} style={style} />;
+  // Cạnh gọi đồng bộ: ghi chữ "gọi" giữa đường để phân biệt với đường tuần tự
+  const call = (data as { call?: boolean } | undefined)?.call;
+  return (
+    <BaseEdge
+      path={path}
+      markerEnd={markerEnd}
+      style={style}
+      label={call ? "gọi" : undefined}
+      labelX={labelX}
+      labelY={labelY}
+      labelShowBg
+      labelBgPadding={[6, 2]}
+      labelBgBorderRadius={6}
+      labelStyle={{ fontSize: 11, fontWeight: 600, fill: "var(--muted)" }}
+      labelBgStyle={{ fill: "var(--canvas)" }}
+    />
+  );
 }
 
 const nodeTypes = { step: StepNode };
@@ -214,7 +232,8 @@ export function Pipeline({ mode, flow, journey, selected, onSelect, diff }: Pipe
       };
       const selStep = mode === "map" ? selected : undefined;
       // Rẽ nhánh và bước đầu tính theo bản đang xem, không tính đường đã bỏ
-      const out = outEdges(flow);
+      // Rẽ nhánh chỉ tính đường tuần tự: cạnh gọi đồng bộ không phải một nhánh
+      const out = seqOutEdges(flow);
       const delSteps = new Set(diff?.removedSteps.map((s) => s.stepCode) ?? []);
       const delEdges = new Set(diff?.removedEdges.map((e) => edgeKey(e.fromStep, e.toStep)) ?? []);
       const jid = jd?.journey.journeyId ?? "map";
@@ -271,9 +290,17 @@ export function Pipeline({ mode, flow, journey, selected, onSelect, diff }: Pipe
           data: {
             title: s.title,
             sub,
-            status: st ? st.status : delSteps.has(s.stepCode) ? "del" : diff?.added.has(s.stepCode) ? "new" : diff?.changed.has(s.stepCode) ? "mod" : "plain",
+            // Lỗi lan ngược từ bước nó gọi: tô vàng (cảnh báo), gốc lỗi mới đỏ
+            status: st ? (st.causedBy ? "partial" : st.status) : delSteps.has(s.stepCode) ? "del" : diff?.added.has(s.stepCode) ? "new" : diff?.changed.has(s.stepCode) ? "mod" : "plain",
             map: { code: s.stepCode, team: teamName(s.componentCode, s.teamOverride), metric, metricTone, metricIcon, spin },
-            badge: kids.length ? { text: `${kids.length} hành trình con`, tone: "accent" } : undefined,
+            badge: kids.length
+              ? { text: `${kids.length} hành trình con`, tone: "accent" }
+              : st?.waitingOn
+                ? { text: `chờ ${f.steps.find((x) => x.stepCode === st.waitingOn)?.title ?? st.waitingOn}`, tone: "accent" }
+                : st?.causedBy
+                  ? { text: `lỗi do ${f.steps.find((x) => x.stepCode === st.causedBy)?.title ?? st.causedBy}`, tone: "warn" }
+                  : undefined,
+            statusLabel: st?.causedBy ? `Lỗi do ${f.steps.find((x) => x.stepCode === st.causedBy)?.title ?? st.causedBy}` : undefined,
             selected: selected === selKey,
             branch: (out[s.stepCode] ?? []).length > 1,
             init: s.stepCode === (jd ? jd.eval.initStep : initStepOf(flow)),
@@ -301,7 +328,7 @@ export function Pipeline({ mode, flow, journey, selected, onSelect, diff }: Pipe
           sourceHandle: "r",
           targetHandle: "l",
           type: "route",
-          data: { cx: centerX(e.fromStep, e.toStep) },
+          data: { cx: centerX(e.fromStep, e.toStep), call: e.kind === "call" },
           className: mode === "map" ? mapCls : on ? "e-on" : "e-off",
           animated: on && (tgt === "late" || tgt === "run"),
           zIndex: mode === "map" ? (isSel ? 3 : isNew ? 2 : isDel ? 0 : 1) : on ? 2 : 1,
@@ -412,10 +439,11 @@ export function PipelineLegend({ mode, withDiff }: { mode: "journey" | "map"; wi
             title: "Trạng thái bước",
             rows: [
               { mark: <i className="lg-node s-ok" />, label: "Thành công", desc: "Chạy xong, không lỗi" },
-              { mark: <i className="lg-node s-partial" />, label: "Xong một phần", desc: "Có lần chạy hoặc lời gọi bên khác lỗi" },
-              { mark: <i className="lg-node s-fail" />, label: "Lỗi", desc: "Bước trả về lỗi" },
-              { mark: <i className="lg-node s-late" />, label: "Đang kẹt", desc: "Chưa có event, đã quá SLA" },
-              { mark: <i className="lg-node s-run" />, label: "Đang chạy", desc: "Chưa có event, còn trong hạn" },
+              // Cùng màu vàng: xong một phần và lỗi lan ngược từ bước nó gọi đồng bộ, gộp một dòng
+              { mark: <i className="lg-node s-partial" />, label: "Xong một phần / lỗi lan", desc: "Có lần chạy hoặc lời gọi lỗi, hoặc chỉ nhận lỗi từ bước nó gọi đồng bộ" },
+              { mark: <i className="lg-node s-fail" />, label: "Lỗi", desc: "Bước trả về lỗi, là gốc lỗi" },
+              { mark: <i className="lg-node s-late" />, label: "Đang kẹt", desc: "Chưa xong, đã quá SLA" },
+              { mark: <i className="lg-node s-run" />, label: "Đang chạy", desc: "Chưa xong, còn trong hạn" },
               { mark: <i className="lg-node s-skip" />, label: "Không đi qua", desc: "Đi nhánh khác hoặc chưa tới" },
             ],
           },

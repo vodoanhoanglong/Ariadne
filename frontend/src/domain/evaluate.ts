@@ -9,6 +9,12 @@
  *     - nhiều đường ra (rẽ nhánh): chưa biết đi nhánh nào, chờ mọi nhánh, hạn = sla_ms lớn nhất của các nhánh (tránh báo kẹt sai).
  *     Quá hạn là Đang kẹt. Bước Lỗi mà không bước kế nào có event thì hành trình dừng ở đó, không chờ.
  *  5. Team trạm gãy lấy theo error.component nếu có, không thì component của bước.
+ *  6. Bước có event RUNNING (service đã nhận việc) mà chưa có event kết thúc: đang xử lý trong service,
+ *     hạn = sla_ms tính từ started_at của chính event RUNNING. Quá hạn là Đang kẹt, lỗi thuộc team của service đó.
+ *  7. Cạnh "call" (gọi đồng bộ): bước sau chạy bên trong bước trước. Bước trước đang chạy mà bước nó gọi cũng chưa xong
+ *     thì bước trước đang chờ bước đó (waitingOn). Điểm cần xem là bước sâu nhất của chuỗi, không phải bước ngoài cùng.
+ *  8. Lỗi lan ngược theo chuỗi gọi: bước trước FAILED và calls của nó có lời gọi lỗi sang component của bước nó gọi
+ *     thì lỗi đến từ bước đó (causedBy), chỉ cảnh báo. Gốc lỗi là bước lỗi mà calls không có lời gọi lỗi sang bước nào.
  * Mock dùng file này; BE port lại cùng logic.
  */
 import type { Component, FlowVersion, Journey, JourneyDetail, JourneyEval, OverallStatus, StepEvent, StepState } from "../types";
@@ -20,6 +26,13 @@ export const edgeKey = (a: string, b: string) => `${a}>${b}`;
 export function outEdges(flow: FlowVersion): Record<string, string[]> {
   const out: Record<string, string[]> = {};
   flow.edges.forEach((e) => (out[e.fromStep] ||= []).push(e.toStep));
+  return out;
+}
+
+/** Đường ra tuần tự (bỏ cạnh gọi đồng bộ): dùng để tính chờ bước kế và điểm rẽ nhánh */
+export function seqOutEdges(flow: FlowVersion): Record<string, string[]> {
+  const out: Record<string, string[]> = {};
+  flow.edges.filter((e) => e.kind !== "call").forEach((e) => (out[e.fromStep] ||= []).push(e.toStep));
   return out;
 }
 
@@ -36,7 +49,24 @@ export function initStepOf(flow: FlowVersion): string {
 }
 
 /** Bước đã chạy (có event): trạng thái, thời gian, x/y */
-function ranStep(stepCode: string, rows: StepEvent[]): StepState {
+function ranStep(stepCode: string, rows: StepEvent[], now: number, slaMs: number): StepState {
+  // Còn lần chạy đã nhận việc (RUNNING) mà chưa có event kết thúc: bước đang xử lý trong service
+  const open = rows.filter((r) => r.status === "RUNNING");
+  if (open.length) {
+    const since = Math.min(...open.map((r) => ms(r.startedAt)));
+    const due = since + slaMs;
+    return {
+      stepCode,
+      status: now > due ? "late" : "run",
+      events: rows,
+      failedCount: rows.filter((r) => r.status === "FAILED").length,
+      softError: false,
+      startedAt: Math.min(...rows.map((r) => ms(r.startedAt))),
+      received: true,
+      waitingSince: since,
+      dueAt: due,
+    };
+  }
   // Mỗi dòng event là một lần chạy (khóa step_code + tid), kể cả dòng tid rỗng: service tự quyết định gửi mấy dòng.
   // x/y đếm mọi dòng như nhau
   const runs = rows;
@@ -76,6 +106,7 @@ export function evaluate(
   const rowsBy: Record<string, StepEvent[]> = {};
   events.forEach((e) => (rowsBy[e.stepCode] ||= []).push(e));
   const out = outEdges(flow);
+  const seqOut = seqOutEdges(flow);
   const inn = inEdges(flow);
   const init = initStepOf(flow);
   const sla = Object.fromEntries(flow.steps.map((s) => [s.stepCode, s.slaMs]));
@@ -84,7 +115,7 @@ export function evaluate(
   const used = new Set<string>();
 
   // 1. Bước có event
-  for (const s of flow.steps) if (rowsBy[s.stepCode]?.length) steps[s.stepCode] = ranStep(s.stepCode, rowsBy[s.stepCode]);
+  for (const s of flow.steps) if (rowsBy[s.stepCode]?.length) steps[s.stepCode] = ranStep(s.stepCode, rowsBy[s.stepCode], now, sla[s.stepCode]);
   const ran = (c: string) => !!steps[c]?.events.length;
   // Mốc "xong" của bước để nối và tính hạn bước kế: giờ kết thúc, không có thì giờ bắt đầu
   const doneAt = (c: string) => steps[c].endedAt ?? steps[c].startedAt!;
@@ -126,8 +157,10 @@ export function evaluate(
   };
   if (!ran(init)) addWait(init, ms(journey.startedAt), ms(journey.startedAt) + sla[init]);
   for (const c of Object.keys(steps)) {
-    const outs = out[c] ?? [];
-    if (!outs.length || steps[c].status === "fail") continue;
+    // Chỉ đường tuần tự: bước được gọi đồng bộ không "chờ tới lượt", bước gọi nó tự gọi sang
+    const outs = seqOut[c] ?? [];
+    // Bước lỗi thì hành trình dừng; bước đang xử lý (đã nhận việc, chưa xong) thì chưa tới lượt bước kế
+    if (!outs.length || steps[c].status === "fail" || steps[c].received) continue;
     if (outs.some((n) => used.has(edgeKey(c, n)))) continue;
     const since = doneAt(c);
     if (outs.length === 1) addWait(outs[0], since, since + sla[outs[0]]);
@@ -136,6 +169,18 @@ export function evaluate(
       const due = since + Math.max(...outs.map((n) => sla[n]));
       outs.forEach((n) => addWait(n, since, due, c));
     }
+  }
+
+  // 3b. Chuỗi gọi đồng bộ: bước đang chạy mà bước nó gọi (cạnh "call") cũng đang chạy thì đang chờ bước đó
+  for (const e of flow.edges) {
+    if (e.kind !== "call") continue;
+    const a = steps[e.fromStep];
+    const b = steps[e.toStep];
+    if (a?.received && b && (b.status === "run" || b.status === "late")) a.waitingOn = e.toStep;
+    // Lỗi lan ngược: bước trước lỗi, và calls của nó ghi lời gọi sang bước sau bị lỗi
+    const target = flow.steps.find((s) => s.stepCode === e.toStep)?.componentCode;
+    const calledFailed = a?.events.some((r) => r.status === "FAILED" && r.calls?.some((x) => x.target === target && !x.ok));
+    if (a?.status === "fail" && b?.status === "fail" && calledFailed) a.causedBy = e.toStep;
   }
 
   // 4. Còn lại: đang chờ (chạy / kẹt) hoặc không đi qua
@@ -171,7 +216,10 @@ export function verdict(
   const ks = new Set(Object.values(steps).map((x) => x.status));
   const overall = OVERALL_ORDER.find((k) => ks.has(k)) ?? "ok";
 
-  const firstOf = (k: string) => ordered.find((s) => steps[s.stepCode]?.status === k);
+  // Bước đang chờ bước nó gọi đồng bộ không phải điểm cần xem: điểm gãy là bước sâu nhất của chuỗi
+  const firstOf = (k: string) =>
+    ordered.find((s) => steps[s.stepCode]?.status === k && !steps[s.stepCode].waitingOn && !steps[s.stepCode].causedBy) ??
+    ordered.find((s) => steps[s.stepCode]?.status === k);
   const brk = firstOf("late") ?? firstOf("fail") ?? firstOf("partial");
   let breakPoint: JourneyEval["breakPoint"];
   if (brk) {
@@ -239,9 +287,9 @@ export function runTime(jd: JourneyDetail): { ran: number; live: boolean } {
 export function focusSteps(jd: JourneyDetail): string[] {
   const o = jd.eval.overall;
   if (o === "ok") return [];
-  const codes = [...jd.flow.steps]
-    .sort((a, b) => a.seq - b.seq)
-    .filter((s) => jd.eval.steps[s.stepCode]?.status === o)
-    .map((s) => jd.eval.steps[s.stepCode].waitAfter ?? s.stepCode);
+  const all = [...jd.flow.steps].sort((a, b) => a.seq - b.seq).filter((s) => jd.eval.steps[s.stepCode]?.status === o);
+  // Chuỗi gọi đồng bộ: chỉ trỏ vào bước sâu nhất, các bước ngoài chỉ đang chờ nó
+  const deep = all.filter((s) => !jd.eval.steps[s.stepCode].waitingOn && !jd.eval.steps[s.stepCode].causedBy);
+  const codes = (deep.length ? deep : all).map((s) => jd.eval.steps[s.stepCode].waitAfter ?? s.stepCode);
   return [...new Set(codes)];
 }

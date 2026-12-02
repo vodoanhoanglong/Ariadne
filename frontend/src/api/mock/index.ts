@@ -50,7 +50,8 @@ function summarize(j: Journey, hitTid?: string): JourneySummary {
     tids: events.filter((e) => e.tid).map((e) => e.tid!),
     track: ordered
       .filter((s) => ev.steps[s.stepCode].status !== "skip")
-      .map((s) => ({ stepCode: s.stepCode, title: s.title, status: ev.steps[s.stepCode].status })),
+      // Bước lỗi lan ngược từ bước nó gọi hiện màu cảnh báo, chỉ gốc lỗi màu đỏ
+      .map((s) => ({ stepCode: s.stepCode, title: s.title, status: ev.steps[s.stepCode].causedBy ? "partial" : ev.steps[s.stepCode].status })),
     hitStep: hitTid ? events.find((e) => e.tid === hitTid)?.stepCode : undefined,
     children: JOURNEYS.filter((c) => c.parentJourneyId === j.journeyId).map((c) => summarize(c)),
   };
